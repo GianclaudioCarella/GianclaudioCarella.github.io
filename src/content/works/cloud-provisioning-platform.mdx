@@ -1,0 +1,52 @@
+---
+title: Cloud Provisioning Platform
+description: A platform at Sage for provisioning and managing business software in the cloud.
+tech:
+  - .NET
+  - ASP.NET Core
+  - React
+  - Azure Service Bus
+period: December 2020 – March 2026
+order: 4
+---
+
+import ArchitectureFlow from '../../components/ArchitectureFlow.astro';
+
+## Overview
+
+A platform at Sage for provisioning and managing business software in the cloud, including organizations, users, subscriptions, and the infrastructure behind each product.
+
+The platform consists of four .NET applications: a web portal (ASP.NET Core and React), an API for customers and partners, a scheduler for periodic tasks, and a worker that processes background operations. All four share a layered structure with presentation, application, domain, and infrastructure layers.
+
+## My role
+
+I joined an existing platform and worked on developing new features and maintaining it as part of Sage CloudOps.
+
+## Architecture
+
+Long-running operations are asynchronous. The API validates a request, places it on a queue, and returns an address where the caller can check its progress. The worker then carries out the operation in stages, with rollback paths if a step fails.
+
+<ArchitectureFlow
+  caption="Simplified component flow for cloud provisioning. The web portal reaches the API, and the scheduler also places work on Azure Service Bus."
+  steps={[
+    { name: 'Web portal', detail: 'ASP.NET Core and React' },
+    { name: 'API', detail: 'Customers and partners' },
+    { name: 'Azure Service Bus', detail: 'Message queue' },
+    { name: 'Background worker', detail: 'Background operations' },
+    { name: 'Cloud infrastructure', detail: 'Behind each product' },
+  ]}
+  branches={[
+    {
+      relation: 'Also places work on Azure Service Bus',
+      steps: [
+        { name: 'Scheduler', detail: 'Periodic tasks' },
+        { name: 'Azure Service Bus', detail: 'Message queue' },
+      ],
+    },
+  ]}
+/>
+
+## Related work
+
+- [Centralized Email Service](/works/centralized-email-service/)
+- [Cross-Cloud Integration Service](/works/cross-cloud-integration-service/)

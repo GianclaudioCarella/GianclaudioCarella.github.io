@@ -788,13 +788,22 @@ pre code {
   transform: rotate(90deg);
 }
 
+.architecture-flow__branches,
+.architecture-flow__asides {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: var(--hairline);
+}
+
+.architecture-flow__branch {
+  display: grid;
+  gap: 0.55rem;
+}
+
 .architecture-flow__asides {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.85rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: var(--hairline);
 }
 
 .architecture-flow__asides li {
@@ -815,6 +824,24 @@ pre code {
 .prose .architecture-flow ul {
   max-width: none;
   padding-left: 0;
+}
+
+@media (min-width: 761px) {
+  .architecture-flow__steps--branch {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+
+  .architecture-flow__steps--branch li {
+    flex: 1 1 10rem;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .architecture-flow__steps--branch .architecture-flow__arrow {
+    transform: none;
+  }
 }
 
 @media (max-width: 760px) {
