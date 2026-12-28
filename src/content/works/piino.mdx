@@ -28,11 +28,11 @@ Embedding a detection library in every repository would fork entity rules and mo
 Three consumers call the same stateless API:
 
 - **Openworld** uses document pseudonymization in production.
-- **allerac-one** uses the LLM egress filter as a local container pulled from GHCR.
+- **Allerac-one** uses the LLM egress filter as a local container pulled from GHCR.
 - **piino.app** is an invite-only web app for document upload and download.
 
 <ArchitectureFlow
-  caption="Simplified component flow for PIIno. Openworld, allerac-one, and piino.app call the same stateless REST API. Detection uses Presidio and spaCy with BR, ES, and PT packs; LLM mappings stay in memory with a configurable TTL."
+  caption="Simplified component flow for PIIno. Openworld, Allerac-one, and piino.app call the same stateless REST API. Detection uses Presidio and spaCy with BR, ES, and PT packs; LLM mappings stay in memory with a configurable TTL."
   paths={[
     {
       label: 'Document pseudonymization',
@@ -45,7 +45,7 @@ Three consumers call the same stateless API:
     {
       label: 'LLM egress filter',
       steps: [
-        { name: 'allerac-one', detail: 'Local container from GHCR' },
+        { name: 'Allerac-one', detail: 'Local container from GHCR' },
         { name: 'PIIno REST API', detail: 'POST /v1/pseudonymize and /v1/reidentify' },
         {
           name: 'Masked or re-identified traffic',
@@ -86,7 +86,7 @@ This path is used in production by Openworld.
 
 `POST /v1/pseudonymize` and `POST /v1/reidentify` mask prompts and text segments with consistent placeholders such as `[PERSON_1]`, `[CPF_1]`, and `[ORG_2]`. Responses can be re-identified using an optional per-conversation `mapping_id`, held in memory with a configurable TTL.
 
-This path is used by allerac-one as a local container pulled from GHCR.
+This path is used by Allerac-one as a local container pulled from GHCR.
 
 ## Invite-only web app
 
@@ -120,4 +120,4 @@ Scanned, image-only PDFs (OCR) and streaming re-identification are out of scope 
 
 ## Related work
 
-- [allerac-one](/works/allerac-one/)
+- [Allerac-one](/works/allerac-one/)

@@ -40,12 +40,10 @@ const personSchema = {
 
 <BaseLayout title={t('works.title')} description={`Selected projects by ${SITE.author}.`}>
   <StructuredData slot="head" schema={[websiteSchema, personSchema]} />
-  <section class="page-head section">
+  <section class="page-head page-head--compact section">
     <p class="eyebrow">{t('works.eyebrow')}</p>
-    <h1>Selected projects.</h1>
-    <p class="lead">
-      A short list of work I can share publicly. More case studies will appear here over time.
-    </p>
+    <h1 class="sr-only">{t('works.title')}</h1>
+    <p class="lead">A short list of work I can share publicly.</p>
   </section>
 
   <section class="section" aria-label={t('works.listLabel')}>
