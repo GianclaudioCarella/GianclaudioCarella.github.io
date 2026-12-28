@@ -10,13 +10,19 @@ interface Aside {
   detail?: string;
 }
 
+interface Branch {
+  relation: string;
+  steps: Step[];
+}
+
 interface Props {
   caption: string;
   steps: Step[];
   asides?: Aside[];
+  branches?: Branch[];
 }
 
-const { caption, steps, asides = [] } = Astro.props;
+const { caption, steps, asides = [], branches = [] } = Astro.props;
 ---
 
 <figure class="architecture-flow">
@@ -37,6 +43,32 @@ const { caption, steps, asides = [] } = Astro.props;
       ))
     }
   </ol>
+  {
+    branches.length > 0 && (
+      <div class="architecture-flow__branches">
+        {branches.map((branch) => (
+          <div class="architecture-flow__branch">
+            <span class="architecture-flow__relation">{branch.relation}</span>
+            <ol class="architecture-flow__steps architecture-flow__steps--branch">
+              {branch.steps.map((step, index) => (
+                <li>
+                  <div class="architecture-flow__node architecture-flow__node--aside">
+                    <span class="architecture-flow__name">{step.name}</span>
+                    {step.detail && <span class="architecture-flow__detail">{step.detail}</span>}
+                  </div>
+                  {index < branch.steps.length - 1 && (
+                    <span class="architecture-flow__arrow" aria-hidden="true">
+                      →
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
+      </div>
+    )
+  }
   {
     asides.length > 0 && (
       <ul class="architecture-flow__asides">
