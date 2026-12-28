@@ -7,7 +7,7 @@ tech:
 link: https://github.com/Allerac/allerac-one
 repo: https://github.com/Allerac/allerac-one
 publishDate: 2025-06-01
-order: 1
+order: 2
 ---
 
 Allerac is a self-hosted platform for AI agents. Each unit is an isolated instance, and a public website can offer a chat without exposing the rest of the platform.
