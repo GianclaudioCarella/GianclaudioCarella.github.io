@@ -7,7 +7,6 @@ import type { UIStrings } from './en';
 
 export const ja: UIStrings = {
   // Header, footer, and other chrome
-  'nav.home': 'ホーム',
   'nav.about': 'プロフィール',
   'nav.works': '制作物',
   'nav.blog': 'ブログ',
@@ -23,19 +22,6 @@ export const ja: UIStrings = {
   'pagination.newer': '← 新しい記事',
   'pagination.older': '古い記事 →',
   'pagination.status': '{total} ページ中 {current} ページ目',
-
-  // Home
-  'home.primaryLinks': '主要リンク',
-  'home.viewWorks': '制作物を見る',
-  'home.readNotes': 'ノートを読む',
-  'home.overviewLabel': 'テーマの概要',
-  'home.latestWorksEyebrow': '最新の制作物',
-  'home.allWorks': 'すべての制作物',
-  'home.workTech': '{title} の使用技術',
-  'home.worksEmpty': '選んだプロジェクトはここに表示されます。',
-  'home.latestBlogEyebrow': '最新のブログ',
-  'home.allPosts': 'すべての記事',
-  'home.postsEmpty': '公開した文章はここに表示されます。',
 
   // Blog index
   'blog.title': 'ブログ',
