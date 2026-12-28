@@ -1,0 +1,104 @@
+---
+title: Openworld
+description: A public website and management system for a foreign-trade company at the Port of Santos, Brazil.
+tech:
+  - FastAPI
+  - PostgreSQL
+  - Python
+  - Azure Functions
+  - Azure Container Apps
+  - Terraform
+link: https://www.openworld.com.br
+order: 4
+---
+
+import ArchitectureFlow from '../../components/ArchitectureFlow.astro';
+
+Openworld is a project Allerac built for OpenWorld, a foreign-trade company at the Port of Santos, Brazil. It is a monorepo with three parts: a public website, a management system, and infrastructure as code. Code and documentation are in English; the user interface is in Brazilian Portuguese. The public site is [openworld.com.br](https://www.openworld.com.br). The work is in production.
+
+This work is part of Allerac, where I am founder and AI engineer.
+
+## The problem
+
+OpenWorld needed a public site for news, exchange-rate quotes, and an AI chat, in Portuguese, English, Spanish, and Chinese, and a separate management system for trade processes and documents.
+
+The management system had to store process documents and produce pseudonymized safe copies before those files were shared further. The website and the system needed to run on separate domains, with production and staging for the system.
+
+## Architecture
+
+The monorepo has three parts that deploy independently:
+
+- The **public website** is a static site whose `/api` routes run as managed Python Azure Functions. Public chat is a dedicated [Allerac-one](/works/allerac-one/) unit.
+- The **management system** is a single FastAPI container that serves the API and the static frontend, with PostgreSQL and Azure Blob Storage, and [PIIno](/works/piino/) for document copies.
+- **Infrastructure** is Terraform on Azure in Brazil South. DNS is on Cloudflare.
+
+<ArchitectureFlow
+  caption="Simplified component flow for Openworld. The public website and the management system run on separate domains. Website APIs run as managed Azure Functions. Public chat goes to a dedicated Allerac-one unit. The management system is a single FastAPI container with PostgreSQL and Azure Blob Storage, and it calls PIIno for document pseudonymization."
+  paths={[
+    {
+      label: 'Public website',
+      steps: [
+        { name: 'Visitor', detail: 'pt, en, es, and zh' },
+        { name: 'Static website', detail: 'News, quotes, and chat' },
+        { name: 'Azure Functions', detail: 'Managed Python /api routes' },
+      ],
+    },
+    {
+      label: 'Public chat',
+      steps: [
+        { name: 'Website chat', detail: 'On the public site' },
+        { name: 'Allerac-one unit', detail: 'Dedicated isolated instance' },
+      ],
+    },
+    {
+      label: 'Management system',
+      steps: [
+        { name: 'Signed-in user', detail: 'PBKDF2 and short-lived bearer tokens' },
+        { name: 'FastAPI container', detail: 'API and static frontend' },
+        { name: 'PostgreSQL and Blob Storage', detail: 'asyncpg; document uploads' },
+        { name: 'PIIno', detail: 'Pseudonymized safe copies' },
+      ],
+    },
+  ]}
+  asides={[
+    {
+      relation: 'Defined with Terraform',
+      name: 'Azure Brazil South',
+      detail: 'Container Apps, registry, PostgreSQL, and Log Analytics',
+    },
+    {
+      relation: 'DNS',
+      name: 'Cloudflare',
+      detail: 'Website and system on separate domains',
+    },
+  ]}
+/>
+
+## Public website
+
+The public website is a static site with i18n in Portuguese, English, Spanish, and Chinese. It publishes news, exchange-rate quotes, and a public AI chat.
+
+Its `/api` routes run as managed Python Azure Functions. The site is hosted on Azure Static Web Apps.
+
+The public chat runs on a dedicated [Allerac-one](/works/allerac-one/) unit — an isolated Allerac-one instance, so the website can offer chat without exposing the rest of the platform.
+
+## Management system
+
+The management system is a single container with FastAPI and PostgreSQL (asyncpg). It serves both the API and the static frontend.
+
+Authentication is the system's own: passwords are hashed with PBKDF2, and sessions use short-lived signed bearer tokens. Document uploads are stored in Azure Blob Storage.
+
+The system integrates with [PIIno](/works/piino/) to generate pseudonymized safe copies of process documents.
+
+## Infrastructure and delivery
+
+Infrastructure is defined with Terraform. It covers Azure Container Apps, Azure Container Registry, Azure Database for PostgreSQL Flexible Server, and Log Analytics. The system runs in Azure Brazil South.
+
+The website and the system run on separate domains. DNS is managed on Cloudflare. The system has separate production and staging environments.
+
+CI/CD is GitHub Actions. Pull requests that change the backend deploy automatically to staging. Merging to the main branch publishes the website and the backend to production.
+
+## Related work
+
+- [Allerac-one](/works/allerac-one/)
+- [PIIno](/works/piino/)
