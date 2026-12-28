@@ -684,7 +684,23 @@ pre code {
   font-weight: 700;
 }
 
+.article-toc nav + .eyebrow {
+  margin-top: calc(var(--baseline) * 1.35);
+}
+
 .prose {
+  max-width: var(--prose-width);
+}
+
+.prose--wide {
+  max-width: none;
+}
+
+.prose--wide h2,
+.prose--wide h3,
+.prose--wide p,
+.prose--wide ul,
+.prose--wide ol {
   max-width: var(--prose-width);
 }
 
@@ -692,6 +708,7 @@ pre code {
 .prose h3 {
   max-width: 18ch;
   margin-top: calc(var(--baseline) * 2.2);
+  scroll-margin-top: 6rem;
 }
 
 .prose h2:first-child,
@@ -710,6 +727,100 @@ pre code {
 
 .prose pre {
   margin-block: calc(var(--baseline) * 1.5);
+}
+
+.architecture-flow {
+  margin: calc(var(--baseline) * 1.6) 0;
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  border: var(--hairline);
+  background: var(--color-surface);
+}
+
+.architecture-flow__steps,
+.architecture-flow__asides {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.architecture-flow__steps li,
+.architecture-flow__asides li {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  color: var(--color-text);
+}
+
+.architecture-flow__node {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.8rem 0.9rem;
+  border: var(--hairline);
+  background: var(--color-bg);
+}
+
+.architecture-flow__name {
+  color: var(--color-text);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.architecture-flow__detail,
+.architecture-flow__relation,
+.architecture-flow figcaption {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.architecture-flow__arrow {
+  align-self: center;
+  color: var(--color-accent);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(90deg);
+}
+
+.architecture-flow__asides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.85rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: var(--hairline);
+}
+
+.architecture-flow__asides li {
+  min-width: 0;
+}
+
+.architecture-flow__relation {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.architecture-flow figcaption {
+  margin-top: 1rem;
+}
+
+.prose .architecture-flow ol,
+.prose .architecture-flow ul {
+  max-width: none;
+  padding-left: 0;
+}
+
+@media (max-width: 760px) {
+  .architecture-flow__asides {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Shiki dual themes: github-light by default, github-dark under data-theme. */

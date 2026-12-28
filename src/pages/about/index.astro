@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { t } from '../../i18n';
+import { withBase } from '../../lib/url';
 
 const cvUrl = 'https://drive.google.com/uc?export=download&id=1WLq4NZn23nQbU_lBJup3fZNlmujHMa5X';
 ---
@@ -14,8 +15,8 @@ const cvUrl = 'https://drive.google.com/uc?export=download&id=1WLq4NZn23nQbU_lBJ
     <h1>Gianclaudio Moura Carella</h1>
     <p class="lead">
       Software engineer with 14+ years of experience in backend development and cloud-native
-      solutions. I currently work as a senior software engineer at Sage and as founder and AI
-      engineer at Allerac. I live in Barcelona.
+      solutions. I currently work as an AI Engineer at Sage and as founder and AI engineer at
+      Allerac. I live in Barcelona.
     </p>
   </section>
 
@@ -73,11 +74,25 @@ const cvUrl = 'https://drive.google.com/uc?export=download&id=1WLq4NZn23nQbU_lBJ
         </p>
         <p class="experience-dates">December 2020 – March 2026 · Barcelona, Spain</p>
         <p>
-          I led and contributed to global cloud migration initiatives, virtualizing 20+ on-premises
+          I led and contributed to global cloud migration initiatives, virtualizing 10+ on-premises
           products. I architected scalable backend APIs and microservices, automated infrastructure
           with Terraform and ARM templates, and applied TDD, SOLID, and clean-code practices with
           thorough code reviews. I collaborated with cross-functional international teams to refine
           requirements and improve processes.
+        </p>
+        <h4>Centralized Email Service</h4>
+        <p>
+          I decoupled transactional email from the main virtual machine provisioning system into a
+          centralized, asynchronous service for multiple products. Together with the team, I moved
+          templates from a database to Git as versioned templates.
+          <a href={withBase('/works/centralized-email-service/')}>Read the case study</a>
+        </p>
+        <h4>Cross-Cloud Integration Service</h4>
+        <p>
+          I designed and built the foundation of an event-driven integration service that
+          synchronized organization, product, and user access information between two systems, for
+          cloud products in different countries.
+          <a href={withBase('/works/cross-cloud-integration-service/')}>Read the case study</a>
         </p>
       </article>
       <article>
@@ -125,7 +140,7 @@ const cvUrl = 'https://drive.google.com/uc?export=download&id=1WLq4NZn23nQbU_lBJ
         <span>06</span>
         <h3>Avanade</h3>
         <p class="experience-role"><span class="experience-role-phrase">Software Engineer</span></p>
-        <p class="experience-dates">June 2012 – December 2016 · São Paulo, Brazil</p>
+        <p class="experience-dates">June 2012 – December 2015 · São Paulo, Brazil</p>
         <p>
           I began as an intern on the Transport Insurance team, working on the Mapfre Connect
           Calculator in .NET. I collaborated with client analysts on requirements and system
@@ -143,14 +158,14 @@ const cvUrl = 'https://drive.google.com/uc?export=download&id=1WLq4NZn23nQbU_lBJ
     </div>
     <div class="prose-stack">
       <p>
-        <strong>Postgraduate in Cloud Computing Architecture</strong> · 2026 – present · Universitat Politècnica
+        <strong>Postgraduate in Cloud Computing Architecture</strong> · 2026 · Universitat Politècnica
         de Catalunya (UPC), Barcelona. Advanced studies in cloud computing architecture, with a focus
         on designing and implementing scalable, secure, and cost-effective cloud solutions, including
         modern cloud platforms, infrastructure as code, microservices, and cloud-native application development.
       </p>
       <p>
-        <strong>Software Development &amp; Analysis (BFA)</strong> · 2010 – 2015 · FATEC Baixada Santista
-        Rubens Lara, Santos, Brazil. Analysis, design, documentation, specification, testing, implementation,
+        <strong>Software Development &amp; Analysis</strong> · 2010 – 2015 · FATEC Baixada Santista Rubens
+        Lara, Santos, Brazil. Analysis, design, documentation, specification, testing, implementation,
         and maintenance of computer information systems, with attention to quality, usability, robustness,
         integrity, and security.
       </p>

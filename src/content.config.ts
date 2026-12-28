@@ -15,7 +15,8 @@ const works = defineCollection({
       repo: z.string().url().optional(),
       thumbnail: image().optional(),
       order: z.number().optional(),
-      publishDate: z.coerce.date(),
+      publishDate: z.coerce.date().optional(),
+      period: z.string().optional(),
     }),
 });
 

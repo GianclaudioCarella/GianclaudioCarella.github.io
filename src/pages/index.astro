@@ -9,8 +9,12 @@ import { formatDate, t } from '../i18n';
 
 const works = (await getCollection('works'))
   .sort((a, b) => {
-    const byDate = b.data.publishDate.getTime() - a.data.publishDate.getTime();
-    return byDate || (a.data.order ?? 999) - (b.data.order ?? 999);
+    const orderA = a.data.order ?? Number.MAX_SAFE_INTEGER;
+    const orderB = b.data.order ?? Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    const dateA = a.data.publishDate?.getTime() ?? 0;
+    const dateB = b.data.publishDate?.getTime() ?? 0;
+    return dateB - dateA;
   })
   .slice(0, 3);
 
@@ -101,7 +105,10 @@ const personSchema = {
                 <Image src={work.data.thumbnail} alt="" width={720} height={480} loading="lazy" />
               )}
               <div>
-                <p class="meta">{formatDate(work.data.publishDate, 'short')}</p>
+                <p class="meta">
+                  {work.data.period ??
+                    (work.data.publishDate ? formatDate(work.data.publishDate, 'short') : '')}
+                </p>
                 <h3>
                   <a href={withBase(`/works/${work.id}/`)}>{work.data.title}</a>
                 </h3>

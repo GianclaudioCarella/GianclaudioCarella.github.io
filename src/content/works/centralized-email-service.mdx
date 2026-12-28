@@ -1,0 +1,73 @@
+---
+title: Centralized Email Service
+description: A centralized, asynchronous service that generates and sends transactional email for multiple products.
+tech:
+  - .NET
+  - Azure Functions
+  - Azure Service Bus
+  - Terraform
+period: December 2020 – March 2026
+order: 2
+---
+
+import ArchitectureFlow from '../../components/ArchitectureFlow.astro';
+
+## Overview
+
+Transactional email was originally part of the main virtual machine provisioning system, and email templates were stored in a database. I decoupled email delivery into a centralized, asynchronous service. Together with the team, I moved the templates to Git as versioned templates.
+
+The service manages, generates, and sends transactional emails for multiple products. That includes notifications about provisioning, subscription changes, scheduled maintenance, and user access. It supports multiple languages and product-specific variations in branding and wording, with a fallback to a general template for the language.
+
+This work was part of my role as Senior Software Engineer, CloudOps at Sage, from December 2020 to March 2026. The service is built with .NET.
+
+## The problem
+
+Transactional email lived inside the main virtual machine provisioning system, so email delivery was coupled to that system. Templates were stored in a database rather than as versioned files in Git.
+
+## Architecture
+
+The provisioning system places a message on Azure Service Bus. The Azure Functions email service consumes that message, reads templates from storage, and sends the email through an email delivery provider. Templates themselves are maintained in Git.
+
+<ArchitectureFlow
+  caption="Simplified component flow for transactional email. Templates are maintained in Git and read from storage when a message is processed."
+  steps={[
+    { name: 'Provisioning system', detail: 'Produces email requests' },
+    { name: 'Azure Service Bus', detail: 'Message queue' },
+    { name: 'Email service', detail: 'Azure Functions' },
+    { name: 'Email delivery provider', detail: 'Sends the message' },
+  ]}
+  asides={[
+    {
+      relation: 'Maintained in Git',
+      name: 'Versioned templates',
+      detail: 'Language and product variations',
+    },
+    {
+      relation: 'Read by the email service',
+      name: 'Template storage',
+      detail: 'Source for subject and HTML',
+    },
+  ]}
+/>
+
+When a message arrives, the email service validates it, generates the subject and HTML content using shared layouts, and sends the email. Shared layouts keep structure consistent while templates supply language-specific and product-specific wording and branding.
+
+Keeping generation and sending in one service lets several products use the same path for transactional email. The queue separates the provisioning system from delivery, so email work can proceed asynchronously. Storing templates apart from the service lets content change without treating templates as part of the provisioning system.
+
+## Design decisions
+
+Email delivery was moved out of the provisioning system into a dedicated service, with Azure Service Bus between the producer and the email worker. That split lets provisioning hand off a message and continue, while the email service owns validation, generation, and sending.
+
+Templates were moved from the database to Git as versioned templates. The service reads those templates from storage and applies shared layouts when it builds the subject and HTML body. Product-specific branding and wording sit alongside language support, with a fallback to a general template for the language.
+
+The service and the templates were deployed separately. That keeps template updates independent of service releases, and it requires the deployed template set and the running service to stay on consistent versions.
+
+Developers had a preview tool to check templates with sample data and send tests. Automated tests checked template validity and email generation across languages and products.
+
+## Reliability and delivery
+
+The email service validates messages before generation and sending. Failed sends are retried automatically with increasing delays. Invalid messages, and messages that exhaust retries, go to a separate queue for investigation.
+
+Infrastructure is defined as code with Terraform. CI/CD pipelines deployed the service to multiple environments. Logs, metrics, and traces were collected for the running service.
+
+Because the service and the templates shipped separately, delivery included keeping those versions consistent across environments.
