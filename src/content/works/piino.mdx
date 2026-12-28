@@ -27,7 +27,7 @@ Embedding a detection library in every repository would fork entity rules and mo
 
 Three consumers call the same stateless API:
 
-- **Openworld** uses document pseudonymization in production.
+- **[Openworld](/works/openworld/)** uses document pseudonymization in production.
 - **Allerac-one** uses the LLM egress filter as a local container pulled from GHCR.
 - **piino.app** is an invite-only web app for document upload and download.
 
@@ -80,7 +80,7 @@ Three consumers call the same stateless API:
 
 `POST /v1/documents` processes DOCX and text-based PDF files synchronously. It returns a pseudonymized copy with formatting preserved. Metadata, comments, and tracked changes are scrubbed. The original file is left untouched.
 
-This path is used in production by Openworld.
+This path is used in production by [Openworld](/works/openworld/).
 
 ## LLM egress filter
 
