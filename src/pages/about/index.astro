@@ -10,9 +10,9 @@ const cvUrl = 'https://drive.google.com/uc?export=download&id=1WLq4NZn23nQbU_lBJ
   title={t('about.title')}
   description="About Gianclaudio Moura Carella, a software engineer working on backend systems, cloud architecture, and AI."
 >
-  <section class="page-head section">
+  <section class="page-head page-head--compact section">
     <p class="eyebrow">{t('about.eyebrow')}</p>
-    <h1>About.</h1>
+    <h1 class="sr-only">{t('about.title')}</h1>
     <p class="lead">
       Software engineer with 14+ years of experience in backend development and cloud-native
       solutions. I currently work as an AI Engineer at Sage and as founder and AI engineer at
@@ -22,8 +22,8 @@ const cvUrl = 'https://drive.google.com/uc?export=download&id=1WLq4NZn23nQbU_lBJ
 
   <section class="section prose-grid">
     <div>
+      <h2 class="sr-only">Profile</h2>
       <p class="eyebrow">Profile</p>
-      <h2>Backend systems, cloud architecture, and applied AI.</h2>
     </div>
     <div class="prose-stack">
       <p>
