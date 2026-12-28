@@ -99,6 +99,8 @@ export const en = {
   'work.visit': 'Visit project',
   'work.repository': 'View repository',
   'work.stackEyebrow': 'Stack',
+  'work.contentsEyebrow': 'Contents',
+  'work.contentsLabel': 'Case study sections',
 
   // About — section labels only; the biography copy lives in about/index.astro
   'about.title': 'About',

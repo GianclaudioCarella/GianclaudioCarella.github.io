@@ -1,0 +1,76 @@
+---
+title: Cross-Cloud Integration Service
+description: An event-driven service that synchronized organization, product, and user access information between two systems.
+tech:
+  - .NET
+  - Azure
+  - AWS
+  - Terraform
+period: December 2020 – March 2026
+order: 3
+---
+
+import ArchitectureFlow from '../../components/ArchitectureFlow.astro';
+
+## Overview
+
+I designed and built the foundation of an event-driven integration service that synchronized organization, product, and user access information between two systems, for cloud products in different countries.
+
+Events covered creation, update, and deletion of product instances, and creation and removal of user memberships.
+
+This work was part of my role as Senior Software Engineer, CloudOps at Sage, from December 2020 to March 2026. The worker is built with .NET and hosted on Azure.
+
+## The problem
+
+Organization, product, and user access information needed to stay synchronized between two systems that supported cloud products in different countries.
+
+## Architecture
+
+The source system publishes events to an AWS event topic. Separate AWS queues receive those events per product. A .NET worker hosted on Azure consumes the queues, runs processing and integration components, and updates the destination system. When needed, the worker also retrieves additional information from the source system.
+
+<ArchitectureFlow
+  caption="Simplified component flow for cross-cloud synchronization. Each product has its own AWS queue, and the Azure-hosted worker can fetch extra source data when an event is not enough on its own."
+  steps={[
+    { name: 'Source system', detail: 'Publishes events' },
+    { name: 'AWS event topic', detail: 'Receives source events' },
+    { name: 'AWS queues', detail: 'Separate queue per product' },
+    { name: '.NET worker', detail: 'Hosted on Azure' },
+    {
+      name: 'Processing and integration',
+      detail: 'Message handling, business processing, and external APIs',
+    },
+    { name: 'Destination system', detail: 'Receives synchronized data' },
+  ]}
+  asides={[
+    {
+      relation: 'When needed',
+      name: 'Source system lookup',
+      detail: 'Additional information for processing',
+    },
+    {
+      relation: 'After retries are exhausted',
+      name: 'Error queue',
+      detail: 'Failed messages held for follow-up',
+    },
+  ]}
+/>
+
+The worker separates message handling, business processing, and integration with external APIs. Different products' events can be processed concurrently because each product has its own queue. Additional instances can share the work.
+
+This layout keeps intake, domain processing, and outbound integration as distinct steps. Per-product queues let independent product streams move without waiting on each other, and extra instances can take on more of the same work.
+
+## Design decisions
+
+The service is event-driven: the source system emits events, and the worker reacts to them rather than depending on a single combined processing path. Separate AWS queues per product make concurrent processing of different products' events possible.
+
+The worker is hosted on Azure and written in .NET, while the event topic and queues sit on AWS. That is the cross-cloud path described by the flow: AWS carries the events, and the Azure-hosted worker performs processing and integration.
+
+Inside the worker, message handling, business processing, and integration with external APIs are separated. The worker can also call back to the source system when an event does not carry every field needed to update the destination.
+
+The events in scope were creation, update, and deletion of product instances, and creation and removal of user memberships. The foundation I built covered that synchronization path between the two systems.
+
+## Reliability and delivery
+
+Transient failures are retried automatically. Messages that exhaust retries go to an error queue. The worker exposes health checks, and logs, metrics, and traces were collected.
+
+Infrastructure is defined as code with Terraform. Delivery used CI/CD, with unit, integration, and security checks.

@@ -11,7 +11,8 @@ export async function getStaticPaths() {
 }
 
 const { entry } = Astro.props;
-const { Content } = await render(entry);
+const { Content, headings } = await render(entry);
+const sectionHeadings = headings.filter((heading) => heading.depth === 2);
 ---
 
 <BaseLayout
@@ -26,27 +27,35 @@ const { Content } = await render(entry);
       <h1>{entry.data.title}</h1>
       <p class="lead">{entry.data.description}</p>
       <div class="entry-meta">
-        <time datetime={entry.data.publishDate.toISOString()}
-          >{formatDate(entry.data.publishDate)}</time
-        >
+        {
+          entry.data.period ? (
+            <span>{entry.data.period}</span>
+          ) : (
+            entry.data.publishDate && (
+              <time datetime={entry.data.publishDate.toISOString()}>
+                {formatDate(entry.data.publishDate)}
+              </time>
+            )
+          )
+        }
         <span>{entry.data.tech.join(' / ')}</span>
       </div>
-      <div class="action-row">
-        {
-          entry.data.link && (
-            <a class="button" href={entry.data.link}>
-              {t('work.visit')}
-            </a>
-          )
-        }
-        {
-          entry.data.repo && (
-            <a class="text-link" href={entry.data.repo}>
-              {t('work.repository')}
-            </a>
-          )
-        }
-      </div>
+      {
+        (entry.data.link || entry.data.repo) && (
+          <div class="action-row">
+            {entry.data.link && (
+              <a class="button" href={entry.data.link}>
+                {t('work.visit')}
+              </a>
+            )}
+            {entry.data.repo && (
+              <a class="text-link" href={entry.data.repo}>
+                {t('work.repository')}
+              </a>
+            )}
+          </div>
+        )
+      }
       {
         entry.data.thumbnail && (
           <Image
@@ -62,12 +71,24 @@ const { Content } = await render(entry);
 
     <div class="section article-layout">
       <aside class="article-toc">
+        {
+          sectionHeadings.length > 0 && (
+            <>
+              <p class="eyebrow">{t('work.contentsEyebrow')}</p>
+              <nav aria-label={t('work.contentsLabel')}>
+                {sectionHeadings.map((heading) => (
+                  <a href={`#${heading.slug}`}>{heading.text}</a>
+                ))}
+              </nav>
+            </>
+          )
+        }
         <p class="eyebrow">{t('work.stackEyebrow')}</p>
         <ul class="tech-list">
           {entry.data.tech.map((item) => <li>{item}</li>)}
         </ul>
       </aside>
-      <div class="prose">
+      <div class:list={['prose', { 'prose--wide': sectionHeadings.length > 0 }]}>
         <Content />
       </div>
     </div>

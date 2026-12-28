@@ -1,0 +1,56 @@
+---
+interface Step {
+  name: string;
+  detail?: string;
+}
+
+interface Aside {
+  relation: string;
+  name: string;
+  detail?: string;
+}
+
+interface Props {
+  caption: string;
+  steps: Step[];
+  asides?: Aside[];
+}
+
+const { caption, steps, asides = [] } = Astro.props;
+---
+
+<figure class="architecture-flow">
+  <ol class="architecture-flow__steps">
+    {
+      steps.map((step, index) => (
+        <li>
+          <div class="architecture-flow__node">
+            <span class="architecture-flow__name">{step.name}</span>
+            {step.detail && <span class="architecture-flow__detail">{step.detail}</span>}
+          </div>
+          {index < steps.length - 1 && (
+            <span class="architecture-flow__arrow" aria-hidden="true">
+              →
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+  {
+    asides.length > 0 && (
+      <ul class="architecture-flow__asides">
+        {asides.map((aside) => (
+          <li>
+            <span class="architecture-flow__relation">{aside.relation}</span>
+            <div class="architecture-flow__node architecture-flow__node--aside">
+              <span class="architecture-flow__name">{aside.name}</span>
+              {aside.detail && <span class="architecture-flow__detail">{aside.detail}</span>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  <figcaption>{caption}</figcaption>
+</figure>
