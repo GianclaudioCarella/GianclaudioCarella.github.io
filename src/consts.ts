@@ -97,17 +97,20 @@ export const GISCUS: GiscusConfig = {
 };
 
 export type NavItem =
-  | { href: string; label: string; labelKey?: never }
-  | { href: string; labelKey: UIKey; label?: never };
+  | { href: string; label: string; labelKey?: never; matchPrefix?: string }
+  | { href: string; labelKey: UIKey; label?: never; matchPrefix?: string };
 
 /** Header navigation. `href` is relative to the site root; the configured
  *  `base` is applied automatically via `withBase()`. The bundled entries
  *  localize through the UI dictionary; give a page you add yourself a literal
- *  `label` instead — one of the two is required. */
+ *  `label` instead — one of the two is required.
+ *
+ *  The landing page is currently Works at `/`. To make Blog the entry point
+ *  later, point Works at `/works/` (and restore that listing page) and Blog
+ *  at `/`. `matchPrefix` keeps nested routes highlighted when `href` is `/`. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: '/', labelKey: 'nav.home' },
-  { href: '/about/', labelKey: 'nav.about' },
-  { href: '/works/', labelKey: 'nav.works' },
+  { href: '/', labelKey: 'nav.works', matchPrefix: '/works/' },
   { href: '/blog/', labelKey: 'nav.blog' },
+  { href: '/about/', labelKey: 'nav.about' },
   { href: '/search/', labelKey: 'nav.search' },
 ];

@@ -2,9 +2,9 @@
 //
 // **Scope: UI chrome only.** Navigation, pagination, section labels, button and
 // link labels, aria labels, generated strings, and the theme-owned 404 page.
-// Placeholder prose on the home and about pages is *not* here: it lives in the
-// `.astro` files, where you would edit it anyway. Keeping the split means a new
-// locale is ~60 short strings rather than a rewrite of the demo copy.
+// Placeholder prose on the about page is *not* here: it lives in the `.astro`
+// files, where you would edit it anyway. Keeping the split means a new locale
+// is ~60 short strings rather than a rewrite of the demo copy.
 //
 // This file also defines the *shape* every other dictionary must match, so add
 // a key here first, then to each locale under `src/i18n/`. Keys are flat and
@@ -18,7 +18,6 @@
 
 export const en = {
   // Header, footer, and other chrome
-  'nav.home': 'Home',
   'nav.about': 'About',
   'nav.works': 'Works',
   'nav.blog': 'Blog',
@@ -34,19 +33,6 @@ export const en = {
   'pagination.newer': '← Newer',
   'pagination.older': 'Older →',
   'pagination.status': 'Page {current} of {total}',
-
-  // Home — labels and links only; the page's own copy lives in index.astro
-  'home.primaryLinks': 'Primary links',
-  'home.viewWorks': 'View works',
-  'home.readNotes': 'Read notes',
-  'home.overviewLabel': 'Focus',
-  'home.latestWorksEyebrow': 'Latest works',
-  'home.allWorks': 'All works',
-  'home.workTech': '{title} technology',
-  'home.worksEmpty': 'Selected projects will appear here.',
-  'home.latestBlogEyebrow': 'Latest blog',
-  'home.allPosts': 'All posts',
-  'home.postsEmpty': 'New writing will appear here when it is published.',
 
   // Blog index
   'blog.title': 'Blog',
