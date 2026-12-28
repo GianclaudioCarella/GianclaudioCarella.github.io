@@ -1,0 +1,123 @@
+---
+title: PIIno
+description: A self-hosted service that pseudonymizes personal data in documents and LLM traffic.
+tech:
+  - Python 3.12
+  - Microsoft Presidio
+  - spaCy
+  - Docker
+  - Terraform
+  - Azure Container Apps
+order: 3
+---
+
+import ArchitectureFlow from '../../components/ArchitectureFlow.astro';
+
+PIIno is a shared, self-hosted, stateless Docker service with a REST API (OpenAPI 3.1). It pseudonymizes personal data in documents and LLM traffic, and can optionally re-identify responses. It runs in production on Azure Container Apps, alongside an invite-only web app (`piino.app`).
+
+This work is part of Allerac, where I am founder and AI engineer.
+
+## The problem
+
+Multiple Allerac systems needed the same capability: replacing personal data with consistent placeholders before sharing documents or calling cloud LLMs, and optionally restoring real values on the way back.
+
+Embedding a detection library in every repository would fork entity rules and model versions. Centralizing it as a versioned network service keeps one implementation, one detection pipeline, and per-consumer policies.
+
+## Architecture
+
+Three consumers call the same stateless API:
+
+- **Openworld** uses document pseudonymization in production.
+- **allerac-one** uses the LLM egress filter as a local container pulled from GHCR.
+- **piino.app** is an invite-only web app for document upload and download.
+
+<ArchitectureFlow
+  caption="Simplified component flow for PIIno. Openworld, allerac-one, and piino.app call the same stateless REST API. Detection uses Presidio and spaCy with BR, ES, and PT packs; LLM mappings stay in memory with a configurable TTL."
+  paths={[
+    {
+      label: 'Document pseudonymization',
+      steps: [
+        { name: 'Openworld', detail: 'Production consumer' },
+        { name: 'PIIno REST API', detail: 'POST /v1/documents' },
+        { name: 'Pseudonymized DOCX or PDF', detail: 'Formatting preserved; original untouched' },
+      ],
+    },
+    {
+      label: 'LLM egress filter',
+      steps: [
+        { name: 'allerac-one', detail: 'Local container from GHCR' },
+        { name: 'PIIno REST API', detail: 'POST /v1/pseudonymize and /v1/reidentify' },
+        {
+          name: 'Masked or re-identified traffic',
+          detail: 'Placeholders such as [PERSON_1] and [CPF_1]',
+        },
+      ],
+    },
+    {
+      label: 'Invite-only web app',
+      steps: [
+        { name: 'piino.app', detail: 'Magic-link authentication' },
+        { name: 'PIIno REST API', detail: 'Called over the internal network' },
+        { name: 'Upload and download', detail: 'Pseudonymized documents' },
+      ],
+    },
+  ]}
+  asides={[
+    {
+      relation: 'Detection pipeline',
+      name: 'Presidio and spaCy',
+      detail: 'pt, en, and es models; BR, ES, and PT country packs',
+    },
+    {
+      relation: 'Held in memory',
+      name: 'mapping_id',
+      detail: 'Per-conversation mapping with a configurable TTL',
+    },
+  ]}
+/>
+
+## Document pseudonymization
+
+`POST /v1/documents` processes DOCX and text-based PDF files synchronously. It returns a pseudonymized copy with formatting preserved. Metadata, comments, and tracked changes are scrubbed. The original file is left untouched.
+
+This path is used in production by Openworld.
+
+## LLM egress filter
+
+`POST /v1/pseudonymize` and `POST /v1/reidentify` mask prompts and text segments with consistent placeholders such as `[PERSON_1]`, `[CPF_1]`, and `[ORG_2]`. Responses can be re-identified using an optional per-conversation `mapping_id`, held in memory with a configurable TTL.
+
+This path is used by allerac-one as a local container pulled from GHCR.
+
+## Invite-only web app
+
+`piino.app` authenticates with magic links through Azure Communication Services. Allow-listed emails are stored in Azure Key Vault. The app calls the API over the internal network for document upload and download.
+
+## Detection and privacy
+
+PIIno is built in Python 3.12 with Microsoft Presidio and spaCy. The `pt`, `en`, and `es` models are baked into the image so language can be auto-detected without runtime downloads.
+
+Country packs cover:
+
+- **BR:** CPF, CNPJ, RG, CEP, and phones
+- **ES:** DNI, NIE, and NIF/CIF
+- **PT:** NIF, CC, and NISS
+
+The pipeline also detects emails, IBANs, names (including uppercase and line-wrapped names with context rules), professional registrations, full address blocks, and birth dates, while keeping document dates visible. Organization detection is conservative: it normalizes legal suffixes, preserves public bodies and acronyms, and applies per-consumer allow/deny policies.
+
+The service is explicitly designed as **pseudonymization**, not anonymization, under GDPR and LGPD. It never persists or logs document or prompt content. Processing happens in memory or in ephemeral temp files discarded after each request.
+
+## Security, operations, and delivery
+
+The Docker image is hardened, stateless, and runs as non-root, with a read-only root filesystem. Per-consumer API keys are stored as SHA-256 hashes. DOCX and PDF zip-bomb guards sit in front of parsing. CPU inference is bounded by a thread pool and semaphore; when the service is at capacity it returns `429` with `Retry-After`.
+
+Operational endpoints are `/healthz`, `/readyz`, and a metadata-only Prometheus `/metrics` endpoint. CI includes a license check that blocks GPL/AGPL dependencies.
+
+Tagged releases are gated by manual approval and publish versioned images to Azure Container Registry and GHCR. Production deployments are managed with Terraform on Azure Container Apps.
+
+## Known limits
+
+Scanned, image-only PDFs (OCR) and streaming re-identification are out of scope in the current release.
+
+## Related work
+
+- [allerac-one](/works/allerac-one/)
