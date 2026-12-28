@@ -1,0 +1,114 @@
+---
+title: DocLens
+description: A multi-tenant AI document platform on AWS that helps law firms process documents and ask questions about them.
+tech:
+  - AWS
+  - ASP.NET Core
+  - Amazon Bedrock
+  - Terraform
+period: '2026'
+order: 1
+---
+
+import ArchitectureFlow from '../../components/ArchitectureFlow.astro';
+
+DocLens is the final project of my postgraduate program in Cloud Computing Architecture at UPC. It is a team project: a multi-tenant platform on AWS that helps law firms process documents and ask questions about them.
+
+## The problem
+
+Law firms spend a significant amount of time reading documents, extracting information, and searching for answers across files. DocLens automates much of this work while keeping each firm's documents separate and protecting personal data.
+
+## My contribution
+
+I was responsible for most of the backend development and the cloud infrastructure, as well as much of the architecture documentation.
+
+## Overall architecture
+
+The platform is serverless and event-driven. Amazon CloudFront and AWS WAF form the entry point, and users authenticate with Amazon Cognito. Requests pass through Amazon API Gateway to an ASP.NET Core API running on AWS Lambda.
+
+Amazon Aurora PostgreSQL Serverless v2 with pgvector stores both operational data and the vectors used for document search. Original documents and redacted text are stored in separate Amazon S3 buckets.
+
+<ArchitectureFlow
+  caption="Simplified component flow for DocLens. After the API issues an upload URL, the client uploads the file directly to S3. The API also reaches the knowledge base for document chat."
+  paths={[
+    {
+      label: 'Request path',
+      steps: [
+        { name: 'Law firm user', detail: 'Authenticates with Amazon Cognito' },
+        { name: 'CloudFront and WAF', detail: 'Entry point' },
+        { name: 'API Gateway and API on Lambda', detail: 'ASP.NET Core API' },
+      ],
+    },
+    {
+      label: 'Upload URL from the API, then direct upload to S3',
+      steps: [
+        { name: 'Upload URL from the API', detail: 'Short-lived URL for the client' },
+        { name: 'Direct upload to S3', detail: 'File does not pass through Lambda' },
+        { name: 'Malware scan', detail: 'Amazon GuardDuty' },
+        { name: 'Extraction and redaction', detail: 'Text, classification, and personal data' },
+        { name: 'Human review', detail: 'Approve or reject extracted information' },
+        { name: 'Bedrock Knowledge Base', detail: 'Approved documents for search' },
+      ],
+    },
+    {
+      label: 'Chat with documents',
+      steps: [
+        { name: 'API Gateway and API on Lambda', detail: 'Retrieval and generation' },
+        { name: 'Bedrock Knowledge Base', detail: 'Passages filtered by organization' },
+      ],
+    },
+  ]}
+/>
+
+## Document processing
+
+The client requests a short-lived upload URL from the API and uploads the file directly to S3, so the file itself does not pass through Lambda. Amazon GuardDuty scans the uploaded file. If the file is clean, Amazon EventBridge starts a processing pipeline made up of three AWS Step Functions workflows:
+
+1. **Extraction.** The workflow extracts text, using Amazon Textract when OCR is needed. Amazon Bedrock classifies the document and extracts structured data. Amazon Comprehend then detects personal data, which is replaced with placeholders. The redacted text is stored separately, and the mapping to the original values is kept in Aurora.
+2. **Human review.** The workflow pauses until a person approves or rejects the extracted information. The reviewer can correct the data before approving it.
+3. **Indexing.** Approved documents are added to an Amazon Bedrock Knowledge Base, making them available for search.
+
+## Chat with documents
+
+Users can ask questions about their organization's documents. The backend retrieves relevant passages from the knowledge base, filtered by the organization identified in the user's token, and uses Claude on Amazon Bedrock to generate an answer with citations. The original values replace the placeholders in the answer, while the knowledge base itself stores only redacted text.
+
+## Infrastructure as code
+
+The infrastructure is defined with Terraform and organized into modules for networking, authentication, encryption, data, document storage, the knowledge base, and content delivery.
+
+Terraform is divided into separate stacks, each with its own state:
+
+- **Bootstrap** creates the shared storage for Terraform state, with versioning, encryption, and locking.
+- **Shared platform** defines the resources used across the system.
+- **Governance** defines users, permissions, and deployment access.
+- **Observability** defines dashboards and alerts.
+- **Backend** defines the API and document processing resources, which evolve with the application.
+
+Each stack reads the outputs it needs from the others without modifying their state. The same configuration supports separate sandbox and production environments through different variable files. Database schema changes are managed separately with SQL migrations.
+
+## Governance and access control
+
+Governance is managed as code, independently of application deployments.
+
+- Developer users and their group membership are created with Terraform. No passwords or access keys are stored in the Terraform configuration or state.
+- Developers have broad access to build and operate the platform, with explicit restrictions on changing identities and permissions, managing billing, or closing the account.
+- Multi-factor authentication is required for developer access.
+- GitHub Actions obtains temporary AWS credentials through OpenID Connect, avoiding long-lived access keys. The backend and frontend use separate deployment roles, each restricted to its own repository and environment.
+
+## Security and privacy
+
+The database and document buckets are encrypted with AWS KMS, and storage buckets block public access. The knowledge base can read only the bucket containing redacted text, so this separation is enforced through permissions. The API identifies each user's organization from their authentication token and uses it to restrict access to data.
+
+## Delivery and observability
+
+Pull requests to the infrastructure repository check Terraform formatting and validate the configuration. Terraform changes are applied separately. The backend deployment workflow runs tests, applies database migrations, and updates the Lambda functions. A manual workflow can roll back the application to an earlier build.
+
+Amazon CloudWatch dashboards and alarms monitor the API, processing workflows, failed messages, database, and AI services. AWS X-Ray provides tracing for the backend.
+
+## Design decisions
+
+- **One database for operational and vector data.** Aurora PostgreSQL with pgvector replaced an earlier design that used separate services for application data and search.
+- **Accessing the database through the RDS Data API.** Lambda functions and the knowledge base can reach Aurora without running inside the private network, which avoids the cost of a NAT gateway.
+- **Asynchronous, event-driven processing.** Splitting the pipeline into stages allows human review to pause the process and lets approved documents continue independently.
+- **Protecting personal data before indexing.** Removing personal data before documents reach the knowledge base limits where that information is stored.
+- **Explicit control of the AI workflow.** The backend controls retrieval and generation, keeping authorization and the processing steps predictable.

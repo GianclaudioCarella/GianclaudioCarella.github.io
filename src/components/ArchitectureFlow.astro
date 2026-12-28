@@ -15,34 +15,68 @@ interface Branch {
   steps: Step[];
 }
 
-interface Props {
-  caption: string;
+interface Path {
+  label: string;
   steps: Step[];
-  asides?: Aside[];
-  branches?: Branch[];
 }
 
-const { caption, steps, asides = [], branches = [] } = Astro.props;
+interface Props {
+  caption: string;
+  steps?: Step[];
+  asides?: Aside[];
+  branches?: Branch[];
+  paths?: Path[];
+}
+
+const { caption, steps = [], asides = [], branches = [], paths = [] } = Astro.props;
 ---
 
 <figure class="architecture-flow">
-  <ol class="architecture-flow__steps">
-    {
-      steps.map((step, index) => (
-        <li>
-          <div class="architecture-flow__node">
-            <span class="architecture-flow__name">{step.name}</span>
-            {step.detail && <span class="architecture-flow__detail">{step.detail}</span>}
+  {
+    steps.length > 0 && (
+      <ol class="architecture-flow__steps">
+        {steps.map((step, index) => (
+          <li>
+            <div class="architecture-flow__node">
+              <span class="architecture-flow__name">{step.name}</span>
+              {step.detail && <span class="architecture-flow__detail">{step.detail}</span>}
+            </div>
+            {index < steps.length - 1 && (
+              <span class="architecture-flow__arrow" aria-hidden="true">
+                →
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+    )
+  }
+  {
+    paths.length > 0 && (
+      <div class="architecture-flow__paths">
+        {paths.map((path) => (
+          <div class="architecture-flow__path">
+            <span class="architecture-flow__relation">{path.label}</span>
+            <ol class="architecture-flow__steps">
+              {path.steps.map((step, index) => (
+                <li>
+                  <div class="architecture-flow__node">
+                    <span class="architecture-flow__name">{step.name}</span>
+                    {step.detail && <span class="architecture-flow__detail">{step.detail}</span>}
+                  </div>
+                  {index < path.steps.length - 1 && (
+                    <span class="architecture-flow__arrow" aria-hidden="true">
+                      →
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
           </div>
-          {index < steps.length - 1 && (
-            <span class="architecture-flow__arrow" aria-hidden="true">
-              →
-            </span>
-          )}
-        </li>
-      ))
-    }
-  </ol>
+        ))}
+      </div>
+    )
+  }
   {
     branches.length > 0 && (
       <div class="architecture-flow__branches">

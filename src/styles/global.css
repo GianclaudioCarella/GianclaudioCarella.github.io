@@ -789,15 +789,32 @@ pre code {
 }
 
 .architecture-flow__branches,
-.architecture-flow__asides {
+.architecture-flow__asides,
+.architecture-flow__paths {
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: var(--hairline);
 }
 
+.architecture-flow__paths {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.architecture-flow__path,
 .architecture-flow__branch {
   display: grid;
   gap: 0.55rem;
+}
+
+.architecture-flow__branch + .architecture-flow__branch {
+  margin-top: 1rem;
+}
+
+.architecture-flow > :first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .architecture-flow__asides {
