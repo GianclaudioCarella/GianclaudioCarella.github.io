@@ -1,0 +1,46 @@
+---
+title: Migrating Test Automation from Ruby to C#
+description: A test automation project migrated from Ruby to C#, using .NET, Reqnroll, and NUnit to test APIs, user interfaces, deployments, and accessibility.
+tech:
+  - C#
+  - .NET
+  - Reqnroll
+  - NUnit
+  - Selenium
+  - RestSharp
+  - Azure DevOps
+period: December 2020 – March 2026
+order: 5
+---
+
+import DependencyDiagram from '../../components/DependencyDiagram.astro';
+
+During my time at Sage CloudOps, I helped migrate a test automation project from Ruby to C#. The framework uses .NET, Reqnroll, and NUnit, with scenarios written in Gherkin, to test APIs, user interfaces, deployments, and accessibility.
+
+## Architecture
+
+The framework is divided into separate projects:
+
+- **Tests** contain the scenarios, step definitions, and setup and cleanup logic.
+- **API** provides reusable clients for REST endpoints using RestSharp.
+- **UI** uses Selenium and the Page Object pattern to interact with web applications.
+- **Core** manages configuration, dependency injection, the browser, and integrations with other services.
+- **Common** contains shared models and utilities.
+
+<DependencyDiagram caption="Simplified dependencies in the test automation framework. Test scenarios depend on API clients, UI page objects, and Core. API clients and UI page objects depend on Core. Core depends on shared utilities." />
+
+A central test session manages the state and services shared during a test run. Scenarios can verify behavior through the API and the interface, as well as check data and messaging services. After each scenario, the framework takes screenshots when tests fail and cleans up the resources that were created.
+
+Azure DevOps pipelines select tests by tags and publish test and accessibility reports.
+
+## Designing the Core
+
+I designed the Core, which provides the shared infrastructure for running tests. At the start of a test run, it loads the configuration for the selected environment and registers the services needed by the tests using dependency injection.
+
+A central test session holds the configuration, test data, browser, and shared state. It gives API and UI tests a consistent way to access services for authentication, HTTP requests, email, databases, and message queues. Browser factories manage the creation and configuration of browsers.
+
+This design keeps the technical details of test execution in one place, so the tests themselves can focus on describing the behavior they verify.
+
+## Related work
+
+- [Cloud Provisioning Platform](/works/cloud-provisioning-platform/)

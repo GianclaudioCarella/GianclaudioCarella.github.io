@@ -1,0 +1,141 @@
+---
+interface Node {
+  name: string;
+  detail?: string;
+}
+
+interface Props {
+  caption: string;
+}
+
+const { caption } = Astro.props;
+
+const apiClients: Node = {
+  name: 'API clients',
+  detail: 'REST endpoints with RestSharp',
+};
+const uiPageObjects: Node = {
+  name: 'UI page objects',
+  detail: 'Selenium and the Page Object pattern',
+};
+---
+
+<figure class="dependency-diagram">
+  <div class="dependency-diagram__layer">
+    <div class="dependency-diagram__node">
+      <span class="dependency-diagram__name">Test scenarios</span>
+      <span class="dependency-diagram__detail">Scenarios, step definitions, setup, and cleanup</span
+      >
+    </div>
+  </div>
+
+  <p class="dependency-diagram__relation">Depend on API clients, UI page objects, and Core</p>
+  <span class="dependency-diagram__arrow" aria-hidden="true">↓</span>
+
+  <div class="dependency-diagram__row">
+    {
+      [apiClients, uiPageObjects].map((node) => (
+        <div class="dependency-diagram__node">
+          <span class="dependency-diagram__name">{node.name}</span>
+          {node.detail && <span class="dependency-diagram__detail">{node.detail}</span>}
+        </div>
+      ))
+    }
+  </div>
+
+  <p class="dependency-diagram__relation">API clients and UI page objects depend on Core</p>
+  <span class="dependency-diagram__arrow" aria-hidden="true">↓</span>
+
+  <div class="dependency-diagram__layer">
+    <div class="dependency-diagram__node">
+      <span class="dependency-diagram__name">Core</span>
+      <span class="dependency-diagram__detail"
+        >Configuration, dependency injection, browser, and integrations</span
+      >
+    </div>
+  </div>
+
+  <p class="dependency-diagram__relation">Core depends on shared utilities</p>
+  <span class="dependency-diagram__arrow" aria-hidden="true">↓</span>
+
+  <div class="dependency-diagram__layer">
+    <div class="dependency-diagram__node">
+      <span class="dependency-diagram__name">Shared utilities</span>
+      <span class="dependency-diagram__detail">Shared models and utilities</span>
+    </div>
+  </div>
+
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<style>
+  .dependency-diagram {
+    margin: calc(var(--baseline) * 1.6) 0;
+    padding: clamp(1rem, 2.4vw, 1.5rem);
+    border: var(--hairline);
+    background: var(--color-surface);
+  }
+
+  .dependency-diagram__layer,
+  .dependency-diagram__row {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .dependency-diagram__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dependency-diagram__node {
+    display: grid;
+    gap: 0.25rem;
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    border: var(--hairline);
+    background: var(--color-bg);
+  }
+
+  .dependency-diagram__name {
+    color: var(--color-text);
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .dependency-diagram__detail,
+  .dependency-diagram__relation,
+  .dependency-diagram figcaption {
+    color: var(--color-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .dependency-diagram__relation {
+    width: 100%;
+    max-width: none;
+    margin: 0.85rem 0 0.35rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .dependency-diagram__arrow {
+    display: block;
+    color: var(--color-accent);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .dependency-diagram figcaption {
+    margin-top: 1rem;
+  }
+
+  @media (max-width: 760px) {
+    .dependency-diagram__row {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
