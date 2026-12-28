@@ -970,7 +970,7 @@ pre code {
   padding: clamp(1.5rem, 3vw, 2.25rem);
 }
 
-.about-ledger span {
+.about-ledger article > span {
   display: block;
   margin-bottom: calc(var(--baseline) * 1.8);
   color: var(--color-accent);
@@ -995,6 +995,8 @@ pre code {
 }
 
 .about-ledger .experience-role-phrase {
+  display: inline;
+  margin: 0;
   white-space: nowrap;
   color: inherit;
   font: inherit;
