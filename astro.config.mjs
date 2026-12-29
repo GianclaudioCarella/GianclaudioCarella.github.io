@@ -7,8 +7,8 @@ import { remarkReadingTime } from './remark-reading-time.mjs';
 
 // https://astro.build/config
 export default defineConfig({
-  // User GitHub Pages site (https://<user>.github.io) — no `base` subpath.
-  site: 'https://gianclaudiocarella.github.io',
+  // Custom domain on Cloudflare Workers — no `base` subpath.
+  site: 'https://gianclaudiocarella.com',
   integrations: [mdx(), sitemap()],
   markdown: {
     processor: unified({
