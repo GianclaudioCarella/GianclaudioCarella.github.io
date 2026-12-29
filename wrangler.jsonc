@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Static Astro site served by Workers Static Assets (no Worker script).
+  // Deployed by Cloudflare Workers Builds; see README "Deploy".
+  "name": "gianclaudiocarella-site",
+  "compatibility_date": "2026-12-29",
+  "assets": {
+    "directory": "./dist",
+    // Astro writes dist/404.html; serve it with a 404 status for unknown paths.
+    "not_found_handling": "404-page",
+    // Folder index pages keep their trailing slash, matching GitHub Pages today.
+    "html_handling": "auto-trailing-slash",
+  },
+}

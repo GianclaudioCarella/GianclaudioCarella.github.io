@@ -40,3 +40,15 @@ The `Deploy to GitHub Pages` workflow runs only on a push or merge to `master`, 
 This repository currently uses the legacy GitHub Pages source (`master` branch root, Jekyll). Before the first Astro deploy can go live, change the repository Pages source to **GitHub Actions** in the repository settings. Do that only when you are ready to publish this site. Until then, the current live page is unchanged.
 
 After that switch, merging this work into `master` publishes `https://gianclaudiocarella.github.io`.
+
+### Cloudflare (migration in progress)
+
+`wrangler.jsonc` configures the site for Cloudflare Workers Static Assets. The Worker is named `gianclaudiocarella-site` and serves the `./dist` build, including the custom `404.html`.
+
+The planned setup uses Cloudflare Workers Builds (the Cloudflare Git integration):
+
+- Build command: `npm run build`
+- Deploy command (pushes to `master`): `npx wrangler deploy`
+- Preview command (other branches and pull requests): `npx wrangler preview`, which publishes a preview URL for each pull request
+
+Until the migration is finished, the `Deploy to GitHub Pages` workflow stays in place and keeps serving the current site. `site` in `astro.config.mjs` and the sitemap line in `public/robots.txt` still point to `https://gianclaudiocarella.github.io`; they move to `https://gianclaudiocarella.com` at cutover.

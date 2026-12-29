@@ -27,3 +27,6 @@ pnpm-debug.log*
 # editor / agent local state
 .codex/
 .claude/
+
+# wrangler local state
+.wrangler/
