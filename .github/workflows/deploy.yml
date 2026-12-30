@@ -4,8 +4,8 @@ on:
   # Live deploys only after a merge or push to master — not from pull requests.
   push:
     branches: [master]
-  # Optional manual run from the Actions tab, still against this workflow file
-  # on the default branch once Pages is switched to GitHub Actions.
+  # Optional manual run from the Actions tab. The github-pages environment only
+  # allows deployments from master.
   workflow_dispatch:
 
 permissions:
@@ -23,16 +23,23 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - name: Read Node version
-        id: nvmrc
-        run: echo "version=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
-      - name: Build with Astro
-        uses: withastro/action@v6
-        # Installs dependencies, runs the site build (including Pagefind via
-        # npm's postbuild hook when `package-manager` is npm), and uploads ./dist.
+      - name: Set up Node
+        uses: actions/setup-node@v7
         with:
-          node-version: ${{ steps.nvmrc.outputs.version }}
-          package-manager: npm
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build with Astro
+        run: npm run build
+      - name: Generate redirects to gianclaudiocarella.com
+        run: |
+          npm run redirects
+          npm run redirects:check
+      - name: Upload redirect site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./redirect-site/
 
   deploy:
     needs: build

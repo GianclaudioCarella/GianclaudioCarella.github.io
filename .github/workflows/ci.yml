@@ -32,3 +32,7 @@ jobs:
       - name: Build
         # Also exercises the postbuild Pagefind index step.
         run: npm run build
+      - name: Check GitHub Pages redirects
+        run: |
+          npm run redirects
+          npm run redirects:check
