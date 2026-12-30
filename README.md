@@ -1,6 +1,6 @@
 # Gianclaudio Carella
 
-Personal site, selected work, and writing. Live URL (after the GitHub Pages source is switched and this branch is merged): [https://gianclaudiocarella.github.io](https://gianclaudiocarella.github.io).
+Personal site, selected work, and writing. Live URL: [https://gianclaudiocarella.com](https://gianclaudiocarella.com).
 
 The site is a static Astro 7 project based on [Astro Keel](https://github.com/kpab/astro-keel) (MIT), pinned at revision `0c901a19ade116f6d0a8b6d3b48ec83b060334bb`. See `LICENSE` for the theme licence and for the copyright on original content.
 
@@ -51,4 +51,4 @@ The planned setup uses Cloudflare Workers Builds (the Cloudflare Git integration
 - Deploy command (pushes to `master`): `npx wrangler deploy`
 - Preview command (other branches and pull requests): `npx wrangler preview`, which publishes a preview URL for each pull request
 
-Until the migration is finished, the `Deploy to GitHub Pages` workflow stays in place and keeps serving the current site. `site` in `astro.config.mjs` and the sitemap line in `public/robots.txt` still point to `https://gianclaudiocarella.github.io`; they move to `https://gianclaudiocarella.com` at cutover.
+Until the migration is finished, the `Deploy to GitHub Pages` workflow stays in place and keeps serving the current site. `site` in `astro.config.mjs` and the sitemap line in `public/robots.txt` point to `https://gianclaudiocarella.com`. The `github.io` address keeps serving the site until it is switched to redirect to the new domain.
