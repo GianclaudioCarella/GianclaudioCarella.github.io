@@ -35,20 +35,28 @@ Articles can be in English or Portuguese; the surrounding site is in English.
 
 GitHub Actions builds every pull request and every push to `master` (`CI` workflow).
 
-The `Deploy to GitHub Pages` workflow runs only on a push or merge to `master`, or when started manually with `workflow_dispatch`. Pull requests do not deploy.
+### Cloudflare
 
-This repository currently uses the legacy GitHub Pages source (`master` branch root, Jekyll). Before the first Astro deploy can go live, change the repository Pages source to **GitHub Actions** in the repository settings. Do that only when you are ready to publish this site. Until then, the current live page is unchanged.
+The site is published at https://gianclaudiocarella.com on Cloudflare Workers Static Assets. `wrangler.jsonc` configures the Worker `gianclaudiocarella-site`, which serves the `./dist` build, including the custom `404.html`.
 
-After that switch, merging this work into `master` publishes `https://gianclaudiocarella.github.io`.
-
-### Cloudflare (migration in progress)
-
-`wrangler.jsonc` configures the site for Cloudflare Workers Static Assets. The Worker is named `gianclaudiocarella-site` and serves the `./dist` build, including the custom `404.html`.
-
-The planned setup uses Cloudflare Workers Builds (the Cloudflare Git integration):
+Cloudflare Workers Builds (the Cloudflare Git integration) uses:
 
 - Build command: `npm run build`
 - Deploy command (pushes to `master`): `npx wrangler deploy`
 - Preview command (other branches and pull requests): `npx wrangler preview`, which publishes a preview URL for each pull request
 
-Until the migration is finished, the `Deploy to GitHub Pages` workflow stays in place and keeps serving the current site. `site` in `astro.config.mjs` and the sitemap line in `public/robots.txt` point to `https://gianclaudiocarella.com`. The `github.io` address keeps serving the site until it is switched to redirect to the new domain.
+### Old GitHub Pages address
+
+The `Deploy to GitHub Pages` workflow runs only on a push or merge to `master`, or when started manually with `workflow_dispatch`. Pull requests do not deploy.
+
+It publishes a small redirect site, generated separately into `redirect-site/`, which sends visitors from `https://gianclaudiocarella.github.io` to the same path on `https://gianclaudiocarella.com`. Unknown paths use a generated `404.html` that does the same with JavaScript. The repository Pages source must be **GitHub Actions**.
+
+To generate and check the redirects locally:
+
+```bash
+npm run build
+npm run redirects
+npm run redirects:check
+```
+
+`site` in `astro.config.mjs` and the sitemap line in `public/robots.txt` point to `https://gianclaudiocarella.com`.
