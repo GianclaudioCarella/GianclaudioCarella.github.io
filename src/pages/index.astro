@@ -17,19 +17,38 @@ const works = (await getCollection('works')).sort((a, b) => {
 });
 
 const site = Astro.site ?? new URL(Astro.url.origin);
+const homeUrl = new URL(withBase('/'), site).href;
+const homeTitle = `${SITE.title} — AI Engineer in Barcelona`;
+const homeDescription =
+  'Gianclaudio Carella is an AI Engineer at Sage in Barcelona, working on backend systems, cloud architecture and AI. Founder of Allerac (Allerac-one and PIIno).';
+
 const websiteSchema = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
+  '@id': `${homeUrl}#website`,
   name: SITE.title,
-  description: SITE.description,
-  url: new URL(withBase('/'), site).href,
+  description: homeDescription,
+  url: homeUrl,
+  inLanguage: SITE.locale,
+  publisher: { '@id': `${homeUrl}#person` },
 };
 const personSchema = {
   '@context': 'https://schema.org',
   '@type': 'Person',
-  name: SITE.author,
-  url: new URL(withBase('/'), site).href,
-  jobTitle: 'Software engineer',
+  '@id': `${homeUrl}#person`,
+  name: 'Gianclaudio Carella',
+  alternateName: SITE.author,
+  url: homeUrl,
+  jobTitle: 'AI Engineer',
+  worksFor: {
+    '@type': 'Organization',
+    name: 'Sage',
+  },
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Barcelona',
+  },
+  description: homeDescription,
   email: 'gianclaudio.gc@gmail.com',
   sameAs: [
     'https://github.com/GianclaudioCarella',
@@ -38,7 +57,7 @@ const personSchema = {
 };
 ---
 
-<BaseLayout title={t('works.title')} description={`Selected projects by ${SITE.author}.`}>
+<BaseLayout documentTitle={homeTitle} description={homeDescription}>
   <StructuredData slot="head" schema={[websiteSchema, personSchema]} />
   <section class="page-head page-head--compact section">
     <p class="eyebrow">{t('works.eyebrow')}</p>
