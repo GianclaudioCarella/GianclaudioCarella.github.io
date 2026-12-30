@@ -71,6 +71,16 @@ const isActive = (item: (typeof NAV_ITEMS)[number]) =>
     <meta name="twitter:description" content={description} />
     {imageURL && <meta name="twitter:image" content={imageURL} />}
     <slot name="head" />
+    {
+      /* Cloudflare Web Analytics (manual JS snippet). `is:inline` keeps the tag as-is;
+        ClientRouter marks already-run scripts so the beacon isn't re-executed on soft navigations.
+        SPA route changes are tracked automatically by the beacon (no "spa" option needed). */
+    }
+    <script
+      is:inline
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token": "e6029ac007e34913912a393fe1cfe783"}'></script>
     <ClientRouter />
     <script is:inline>
       // Runs before paint on the initial load, and again on `astro:after-swap`
