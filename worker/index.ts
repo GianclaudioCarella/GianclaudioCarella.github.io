@@ -5,7 +5,7 @@
 // without running this code. /api/* paths other than the chat endpoints fall
 // through to the asset server, which answers with the site's 404 page.
 
-import { isConversationId, sendMessage } from './allerac';
+import { isAvailable, isConversationId, sendMessage } from './allerac';
 
 interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -208,9 +208,18 @@ async function handleChat(request: Request, url: URL, env: Env): Promise<Respons
   return json({ conversationId: result.conversationId, reply: result.reply });
 }
 
-function handleConfig(env: Env): Response {
+async function handleConfig(env: Env, url: URL): Promise<Response> {
   const enabled = isChatReady(env);
-  return json(enabled ? { enabled, turnstileSiteKey: env.TURNSTILE_SITE_KEY } : { enabled });
+  if (!enabled) return json({ enabled });
+  const config = { enabled, turnstileSiteKey: env.TURNSTILE_SITE_KEY };
+  // Only the home page asks whether the unit is reachable before showing the chat.
+  if (url.searchParams.get('availability') === '1') {
+    let baseUrl = env.ALLERAC_BASE_URL!;
+    while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+    const available = await isAvailable(baseUrl);
+    return json({ ...config, available });
+  }
+  return json(config);
 }
 
 export default {
@@ -221,7 +230,7 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return json({ error: 'method_not_allowed' }, 405, { Allow: 'GET, HEAD' });
       }
-      return handleConfig(env);
+      return handleConfig(env, url);
     }
 
     if (url.pathname === '/api/chat') {

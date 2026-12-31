@@ -179,3 +179,24 @@ export async function sendMessage(
     return { ok: false, code: 'upstream_error' };
   }
 }
+
+/**
+ * Checks that the unit's Control API is reachable without creating a
+ * conversation or sending the API key. Used by the home page to degrade
+ * gracefully when the unit is down.
+ */
+export async function isAvailable(baseUrl: string): Promise<boolean> {
+  try {
+    const response = await fetch(baseUrl + '/api/v1/version', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(4000),
+    });
+    await response.body?.cancel();
+    return response.ok;
+  } catch {
+    console.error(JSON.stringify({ event: 'allerac_availability_failed' }));
+    return false;
+  }
+}

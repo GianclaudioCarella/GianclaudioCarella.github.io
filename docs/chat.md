@@ -1,13 +1,14 @@
 # Site chat assistant
 
-A small chat widget on every page lets visitors ask an AI assistant about
+An inline chat at the top of the home page and a floating chat widget on every other page let visitors ask an AI assistant about
 Gianclaudio's work. The assistant talks about Gianclaudio in the third person and
 runs on the Allerac-one unit at https://career.allerac.ai. It follows the pattern
 in Allerac/allerac-one `docs/domains/expose-agent-to-website.md` (the
 allerac-web side).
 
-The chat is **off by default**. Until it is configured, the widget stays hidden
-and the site looks exactly as before.
+The chat is **off by default**. Until it is configured, the chat stays hidden.
+The home page then shows a short introduction with links to Works and About,
+followed by the same introduction and featured works.
 
 ## How it works
 
@@ -28,7 +29,10 @@ career.allerac.ai — Control API v1
 ```
 
 - `GET /api/chat/config` tells the widget whether the chat is enabled and
-  returns the public Turnstile site key.
+  returns the public Turnstile site key. The home page adds `?availability=1`,
+  which also checks the unit's public `GET /api/v1/version` endpoint (without
+  sending the API key). If the unit is unreachable, the inline chat is hidden
+  and the home page shows a friendly offline line.
 - `POST /api/chat` returns `{ conversationId, reply }` or `{ error }`.
   Errors: `chat_disabled` (404), `forbidden_origin` (403),
   `rate_limited` (429), `turnstile_failed` (403), `invalid_message` /
@@ -52,10 +56,13 @@ career.allerac.ai — Control API v1
 
 - `worker/index.ts`: Worker entry, routing, origin check, rate limit, Turnstile.
 - `worker/allerac.ts`: Control API client and response parsing.
-- `src/components/SiteChat.astro`: widget markup and styles, added to
-  `BaseLayout.astro`. A small script asks `/api/chat/config` and reveals the
-  launcher only when the chat is enabled.
-- `src/components/chat-widget.ts`: widget behaviour, loaded on the first click.
+- `src/components/SiteChat.astro`: reusable chat markup and styles.
+  `variant="inline"` renders the home hero chat with suggested questions;
+  `variant="floating"` (the default) is added by `BaseLayout.astro` to other
+  pages. The home page has no floating widget. A small script asks
+  `/api/chat/config` and reveals the chat only when it is enabled.
+- `src/components/chat-widget.ts`: shared chat behaviour, loaded when the inline
+  chat is revealed or when the floating launcher is first clicked.
 
 ## Configuration
 

@@ -1,20 +1,22 @@
 ---
-// Site entry point: currently the Works listing. To make Blog the landing
-// page later, move this listing to `src/pages/works/index.astro` (replace the
-// redirect) and point `NAV_ITEMS` Works at `/works/`.
-import { getCollection } from 'astro:content';
+// Home page: an inline chat hero, a short introduction and featured works.
+import WorkList from '../components/WorkList.astro';
+import SiteChat from '../components/SiteChat.astro';
+import { getSortedWorks } from '../lib/works';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import StructuredData from '../components/StructuredData.astro';
 import { withBase } from '../lib/url';
 import { SITE } from '../consts';
-import { t } from '../i18n';
 
-const works = (await getCollection('works')).sort((a, b) => {
-  const orderA = a.data.order ?? Number.MAX_SAFE_INTEGER;
-  const orderB = b.data.order ?? Number.MAX_SAFE_INTEGER;
-  if (orderA !== orderB) return orderA - orderB;
-  return (b.data.publishDate?.valueOf() ?? 0) - (a.data.publishDate?.valueOf() ?? 0);
-});
+const works = await getSortedWorks();
+const featuredIds = ['doclens', 'allerac-one', 'piino', 'openworld'];
+const featured = featuredIds.flatMap((id) => works.filter((work) => work.id === id));
+const suggestions = [
+  'What has he built with AI?',
+  'What does he do at Sage?',
+  'Tell me about Allerac-one',
+  'What is PIIno?',
+];
 
 const site = Astro.site ?? new URL(Astro.url.origin);
 const homeUrl = new URL(withBase('/'), site).href;
@@ -57,33 +59,111 @@ const personSchema = {
 };
 ---
 
-<BaseLayout documentTitle={homeTitle} description={homeDescription}>
+<BaseLayout documentTitle={homeTitle} description={homeDescription} inlineChat>
   <StructuredData slot="head" schema={[websiteSchema, personSchema]} />
-  <section class="page-head page-head--compact section">
-    <p class="eyebrow">{t('works.eyebrow')}</p>
-    <h1 class="sr-only">{t('works.title')}</h1>
-    <p class="lead">A short list of work I can share publicly.</p>
+  <section class="page-head section home-hero" data-home-hero data-home-state="disabled">
+    <h1 class="sr-only">{homeTitle}</h1>
+    <p class="eyebrow">{SITE.title}</p>
+    <p class="home-heading home-heading--online">Ask about Gianclaudio's work</p>
+    <p class="home-heading home-heading--fallback">AI Engineer in Barcelona</p>
+
+    <SiteChat variant="inline" suggestions={suggestions} />
+
+    <div class="home-fallback">
+      <p class="home-offline" role="status">
+        The assistant is unavailable right now. You can still explore the works below.
+      </p>
+      <div class="action-row">
+        <a class="button" href={withBase('/works/')}>View all works</a>
+        <a class="text-link" href={withBase('/about/')}>About Gianclaudio</a>
+      </div>
+    </div>
   </section>
 
-  <section class="section" aria-label={t('works.listLabel')}>
-    {
-      works.length > 0 ? (
-        <div class="work-list">
-          {works.map((work) => (
-            <article class="work-card">
-              <p class="entry-meta">{work.data.tech.join(' / ')}</p>
-              <h2>
-                <a href={withBase(`/works/${work.id}/`)}>{work.data.title}</a>
-              </h2>
-              <p>{work.data.description}</p>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div class="empty-state compact">
-          <p>{t('works.empty')}</p>
-        </div>
-      )
-    }
+  <section class="section home-intro" aria-label="Introduction">
+    <h2 class="sr-only">Introduction</h2>
+    <p class="lead">
+      Software engineer with 14+ years of experience in backend development and cloud-native
+      solutions. I currently work as an AI Engineer at Sage and as founder and AI engineer at
+      Allerac.
+    </p>
+  </section>
+
+  <section class="section home-featured" aria-labelledby="featured-works">
+    <div class="home-featured-head">
+      <h2 id="featured-works" class="sr-only">Featured works</h2>
+      <p class="eyebrow">Featured works</p>
+      <a class="text-link" href={withBase('/works/')}>View all works &rarr;</a>
+    </div>
+    <WorkList works={featured} />
+    <div class="home-all-works">
+      <a class="text-link" href={withBase('/works/')}>View all works &rarr;</a>
+    </div>
   </section>
 </BaseLayout>
+
+<style>
+  .home-hero {
+    padding-block: clamp(2.25rem, 5vw, 4rem);
+  }
+
+  .home-heading {
+    max-width: 48rem;
+    margin-bottom: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 3vw, 2.15rem);
+    font-weight: 500;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  .home-heading--online,
+  .home-offline {
+    display: none;
+  }
+
+  .home-hero[data-home-state='enabled'] .home-heading--online {
+    display: block;
+  }
+
+  .home-hero[data-home-state='enabled'] .home-heading--fallback,
+  .home-hero[data-home-state='enabled'] .home-fallback {
+    display: none;
+  }
+
+  .home-hero[data-home-state='offline'] .home-offline {
+    display: block;
+    margin: 1.25rem 0 0;
+    color: var(--color-muted);
+  }
+
+  .home-intro {
+    padding-block: clamp(2rem, 4vw, 3rem) 0;
+  }
+
+  .home-intro p {
+    margin-bottom: 0;
+    color: var(--color-text);
+  }
+
+  .home-featured {
+    padding-top: clamp(2.5rem, 4vw, 3.5rem);
+  }
+
+  .home-featured-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .home-featured-head .eyebrow {
+    margin: 0;
+  }
+
+  .home-all-works {
+    margin-top: 1.5rem;
+  }
+</style>

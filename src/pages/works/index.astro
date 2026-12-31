@@ -1,24 +1,20 @@
 ---
-// Keep /works working for existing links. When the site root becomes Blog,
-// render the Works listing here instead of redirecting (see src/pages/index.astro).
-import { withBase } from '../../lib/url';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import WorkList from '../../components/WorkList.astro';
+import { getSortedWorks } from '../../lib/works';
+import { t } from '../../i18n';
 
-const destination = withBase('/');
+const works = await getSortedWorks();
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="robots" content="noindex" />
-    <meta http-equiv="refresh" content={`0;url=${destination}`} />
-    <link rel="canonical" href={destination} />
-    <title>Redirecting…</title>
-    <script is:inline define:vars={{ destination }}>
-      window.location.replace(destination);
-    </script>
-  </head>
-  <body>
-    <p><a href={destination}>Continue to Works</a></p>
-  </body>
-</html>
+<BaseLayout title={t('works.title')} description="A short list of work I can share publicly.">
+  <section class="page-head page-head--compact section">
+    <p class="eyebrow">{t('works.eyebrow')}</p>
+    <h1 class="sr-only">{t('works.title')}</h1>
+    <p class="lead">A short list of work I can share publicly.</p>
+  </section>
+
+  <section class="section" aria-label={t('works.listLabel')}>
+    <WorkList works={works} />
+  </section>
+</BaseLayout>

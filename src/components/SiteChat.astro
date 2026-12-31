@@ -1,55 +1,81 @@
 ---
-// Site chat widget — an AI assistant that answers questions about Gianclaudio's work.
+// Reusable chat UI — an AI assistant that answers questions about Gianclaudio's work.
+// Runs inline in the home hero or as a floating widget on other pages.
 //
-// Ships hidden. A tiny inline script asks GET /api/chat/config and only reveals
-// the launcher when the Worker reports the chat is enabled; the widget logic
-// (./chat-widget.ts) is a separate chunk loaded on the first click. While the
-// chat is disabled, visitors download only that small check.
-// See docs/chat.md.
+// Ships hidden. A small script asks GET /api/chat/config and reveals the chat
+// only when the Worker reports it is enabled. See docs/chat.md.
+interface Props {
+  variant?: 'floating' | 'inline';
+  suggestions?: string[];
+}
+
+const { variant = 'floating', suggestions = [] } = Astro.props;
+const inline = variant === 'inline';
+const id = inline ? 'site-chat-inline' : 'site-chat';
 ---
 
-<div class="site-chat" data-site-chat hidden transition:persist="site-chat">
-  <button
-    type="button"
-    class="site-chat-launcher"
-    data-chat-launcher
-    aria-expanded="false"
-    aria-controls="site-chat-panel"
-    aria-label="Ask about Gianclaudio's work"
-  >
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"></path>
-    </svg>
-    <span>Ask</span>
-  </button>
+<div
+  class:list={['site-chat', { 'site-chat--inline': inline }]}
+  data-site-chat
+  data-chat-variant={variant}
+  hidden
+  transition:persist={inline ? undefined : 'site-chat'}
+>
+  {
+    !inline && (
+      <button
+        type="button"
+        class="site-chat-launcher"
+        data-chat-launcher
+        aria-expanded="false"
+        aria-controls={id + '-panel'}
+        aria-label="Ask about Gianclaudio's work"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z" />
+        </svg>
+        <span>Ask</span>
+      </button>
+    )
+  }
 
   <section
-    id="site-chat-panel"
+    id={id + '-panel'}
     class="site-chat-panel"
     data-chat-panel
-    role="dialog"
-    aria-labelledby="site-chat-title"
-    hidden
+    role={inline ? 'region' : 'dialog'}
+    aria-label={inline ? "Ask about Gianclaudio's work" : undefined}
+    aria-labelledby={inline ? undefined : id + '-title'}
+    hidden={!inline}
   >
-    <header class="site-chat-header">
-      <h2 id="site-chat-title">Ask about Gianclaudio</h2>
-      <button type="button" class="site-chat-close" data-chat-close aria-label="Close chat">
-        <span aria-hidden="true">&times;</span>
-      </button>
-    </header>
-    <p class="site-chat-intro">
-      This is an AI assistant that answers questions about Gianclaudio's work. It can make mistakes.
-    </p>
+    {
+      !inline && (
+        <header class="site-chat-header">
+          <h2 id={id + '-title'}>Ask about Gianclaudio</h2>
+          <button type="button" class="site-chat-close" data-chat-close aria-label="Close chat">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </header>
+      )
+    }
+    {
+      !inline && (
+        <p class="site-chat-intro">
+          This is an AI assistant that answers questions about Gianclaudio's work. It can make
+          mistakes.
+        </p>
+      )
+    }
     <div
       class="site-chat-log"
       data-chat-log
@@ -63,37 +89,111 @@
     </div>
     <div class="site-chat-turnstile" data-chat-turnstile></div>
     <form class="site-chat-form" data-chat-form>
-      <label class="site-chat-label" for="site-chat-input">Your question</label>
+      <label class="site-chat-label" for={id + '-input'}>Your question</label>
       <div class="site-chat-row">
         <textarea
-          id="site-chat-input"
+          id={id + '-input'}
           data-chat-input
-          rows="1"
+          rows={inline ? 2 : 1}
           maxlength="2000"
           placeholder="Ask about a project…"
           autocomplete="off"></textarea>
         <button type="submit" class="site-chat-send" data-chat-send>Send</button>
       </div>
     </form>
+    {
+      inline && suggestions.length > 0 && (
+        <div
+          class="site-chat-suggestions"
+          data-chat-suggestions
+          aria-label="Suggested questions"
+          role="group"
+        >
+          {suggestions.map((question) => (
+            <button type="button" class="site-chat-chip" data-chat-suggestion={question}>
+              {question}
+            </button>
+          ))}
+        </div>
+      )
+    }
+    <p class="site-chat-offline" data-chat-offline role="status" hidden></p>
+    {
+      inline && (
+        <p class="site-chat-intro">
+          This is an AI assistant that answers questions about Gianclaudio's work. It can make
+          mistakes.
+        </p>
+      )
+    }
   </section>
 </div>
 
 <script>
+  const setHomeState = (root: HTMLElement, state: 'enabled' | 'disabled' | 'offline') => {
+    const hero = root.closest<HTMLElement>('[data-home-hero]');
+    if (hero) hero.dataset.homeState = state;
+  };
+
+  const showOffline = (root: HTMLElement, initial: boolean) => {
+    if (initial) {
+      root.hidden = true;
+      setHomeState(root, 'offline');
+      return;
+    }
+    // Keep any conversation already on screen, but stop offering new messages.
+    root
+      .querySelectorAll<HTMLElement>('[data-chat-form], [data-chat-suggestions], [data-chat-retry]')
+      .forEach((element) => {
+        element.hidden = true;
+      });
+    const offline = root.querySelector<HTMLElement>('[data-chat-offline]');
+    if (offline) {
+      offline.textContent =
+        'The assistant is unavailable right now. You can still explore the works below.';
+      offline.hidden = false;
+    }
+  };
+
   const reveal = async () => {
-    const root = document.querySelector('[data-site-chat]');
-    if (!(root instanceof HTMLElement) || root.dataset.chatChecked) return;
-    root.dataset.chatChecked = '1';
-    try {
-      const response = await fetch('/api/chat/config', { headers: { Accept: 'application/json' } });
-      if (!response.ok) return;
-      const config = (await response.json()) as { enabled?: boolean; turnstileSiteKey?: string };
-      if (config?.enabled !== true || typeof config.turnstileSiteKey !== 'string') return;
-      root.dataset.turnstileSiteKey = config.turnstileSiteKey;
-      root.hidden = false;
-      // Already opened earlier in this visit (e.g. restored after navigation).
-      if (root.dataset.chatLoading) void import('./chat-widget').then((m) => m.mountSiteChat(root));
-    } catch {
-      // Chat unavailable: keep the widget hidden.
+    for (const root of document.querySelectorAll<HTMLElement>('[data-site-chat]')) {
+      if (root.dataset.chatChecked) continue;
+      root.dataset.chatChecked = '1';
+      const inline = root.dataset.chatVariant === 'inline';
+      try {
+        const response = await fetch(
+          inline ? '/api/chat/config?availability=1' : '/api/chat/config',
+          { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) },
+        );
+        // A static host without the Worker has no chat endpoint.
+        if (response.status === 404) continue;
+        if (!response.ok) throw new Error('chat config unavailable');
+        const config = (await response.json()) as {
+          enabled?: boolean;
+          available?: boolean;
+          turnstileSiteKey?: string;
+        };
+        if (config?.enabled !== true || typeof config.turnstileSiteKey !== 'string') continue;
+        if (inline && config.available === false) {
+          showOffline(root, true);
+          continue;
+        }
+        root.dataset.turnstileSiteKey = config.turnstileSiteKey;
+        if (inline) {
+          const module = await import('./chat-widget');
+          module.mountSiteChat(root);
+          root.hidden = false;
+          setHomeState(root, 'enabled');
+        } else {
+          root.hidden = false;
+          // Already opened earlier in this visit (e.g. restored after navigation).
+          if (root.dataset.chatLoading)
+            void import('./chat-widget').then((m) => m.mountSiteChat(root));
+        }
+      } catch {
+        if (inline) showOffline(root, true);
+        // The floating chat stays hidden when unavailable.
+      }
     }
   };
 
@@ -111,6 +211,12 @@
       delete root.dataset.chatLoading;
     }
   };
+
+  document.addEventListener('site-chat:unavailable', (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.chatVariant === 'inline') {
+      showOffline(event.target, false);
+    }
+  });
 
   void reveal();
   document.addEventListener('astro:page-load', () => void reveal());
@@ -296,6 +402,126 @@
   .site-chat-send:disabled {
     opacity: 0.6;
     cursor: progress;
+  }
+
+  .site-chat--inline {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    width: 100%;
+    margin-top: 1.5rem;
+  }
+
+  .site-chat--inline .site-chat-panel {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    background: var(--color-surface);
+    box-shadow: 0 12px 36px color-mix(in oklch, var(--color-text), transparent 92%);
+  }
+
+  .site-chat--inline .site-chat-log {
+    flex: none;
+    max-height: 24rem;
+    padding: 1rem;
+    scroll-padding-block: 1rem;
+  }
+
+  .site-chat--inline .site-chat-log:empty {
+    display: none;
+  }
+
+  .site-chat--inline .site-chat-form {
+    border-top: 0;
+    padding: 1rem;
+  }
+
+  .site-chat--inline .site-chat-log:not(:empty) {
+    border-bottom: var(--hairline);
+  }
+
+  .site-chat--inline .site-chat-form textarea {
+    min-height: 4.25rem;
+    padding: 0.75rem 0.9rem;
+    background: var(--color-bg);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .site-chat--inline .site-chat-row {
+    align-items: stretch;
+  }
+
+  .site-chat--inline .site-chat-send {
+    padding-inline: 1.35rem;
+  }
+
+  .site-chat-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0 1rem 1rem;
+  }
+
+  .site-chat-chip {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 999px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .site-chat-chip:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+  }
+
+  .site-chat-chip:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .site-chat-chip:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .site-chat--inline .site-chat-intro {
+    border-top: var(--hairline);
+    border-bottom: 0;
+  }
+
+  .site-chat-offline {
+    margin: 0;
+    padding: 1rem;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+  }
+
+  .site-chat [hidden] {
+    display: none;
+  }
+
+  @media (max-width: 36rem) {
+    .site-chat--inline .site-chat-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .site-chat--inline .site-chat-form textarea {
+      min-height: 3.75rem;
+    }
+
+    .site-chat--inline .site-chat-send {
+      align-self: flex-end;
+      padding: 0.5rem 1.1rem;
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {

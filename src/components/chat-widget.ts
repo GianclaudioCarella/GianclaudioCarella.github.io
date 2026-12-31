@@ -1,4 +1,4 @@
-// Chat widget behaviour, loaded on demand by SiteChat.astro on the first click.
+// Chat widget behaviour for the inline and floating variants of SiteChat.astro.
 // Talks only to this site's own /api/chat proxy; never sees the Allerac key.
 
 interface TurnstileApi {
@@ -90,9 +90,11 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
   if (root.dataset.chatMounted) return;
   root.dataset.chatMounted = '1';
 
-  const launcher = root.querySelector<HTMLButtonElement>('[data-chat-launcher]')!;
+  const inline = root.dataset.chatVariant === 'inline';
+  const launcher = root.querySelector<HTMLButtonElement>('[data-chat-launcher]');
   const panel = root.querySelector<HTMLElement>('[data-chat-panel]')!;
-  const closeButton = root.querySelector<HTMLButtonElement>('[data-chat-close]')!;
+  const closeButton = root.querySelector<HTMLButtonElement>('[data-chat-close]');
+  const suggestions = [...root.querySelectorAll<HTMLButtonElement>('[data-chat-suggestion]')];
   const log = root.querySelector<HTMLElement>('[data-chat-log]')!;
   const form = root.querySelector<HTMLFormElement>('[data-chat-form]')!;
   const input = root.querySelector<HTMLTextAreaElement>('[data-chat-input]')!;
@@ -200,6 +202,9 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     if (!message || sending) return;
     sending = true;
     sendButton.disabled = true;
+    suggestions.forEach((button) => (button.disabled = true));
+    const storedConversation = readConversationId();
+    if (storedConversation) conversationId = storedConversation;
     retryButton.hidden = true;
     retryMessage = undefined;
     exhaustedStatus?.remove();
@@ -268,15 +273,30 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
         retryMessage = message;
         retryButton.hidden = false;
         finalStatusHandled = true;
+      } else if (
+        inline &&
+        (result.data.error === 'upstream_error' || result.data.error === 'chat_disabled')
+      ) {
+        status.remove();
+        notifyOffline();
+        finalStatusHandled = true;
       } else {
         setStatus(errorText(result.data.error, result.status));
         finalStatusHandled = true;
       }
     } catch {
-      if (!finalStatusHandled) setStatus(errorText(undefined, 0));
+      if (!finalStatusHandled) {
+        if (inline) {
+          status.remove();
+          notifyOffline();
+        } else {
+          setStatus(errorText(undefined, 0));
+        }
+      }
     } finally {
       sending = false;
       sendButton.disabled = false;
+      suggestions.forEach((button) => (button.disabled = false));
       // Retries can take a while: don't pull focus back if the visitor moved elsewhere.
       const active = document.activeElement;
       if (
@@ -285,14 +305,29 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
           active === null ||
           (panel.contains(active) && active !== input))
       ) {
-        input.focus();
+        input.focus({ preventScroll: inline });
       }
     }
+  };
+
+  const notifyOffline = () => {
+    root.dispatchEvent(new CustomEvent('site-chat:unavailable', { bubbles: true }));
   };
 
   const submit = async () => {
     await deliver(input.value.trim(), false);
   };
+
+  suggestions.forEach((button) => {
+    button.addEventListener('click', () => {
+      const question = button.dataset.chatSuggestion;
+      if (!question || sending) return;
+      const draft = input.value;
+      const delivered = deliver(question, false);
+      input.value = draft;
+      void delivered;
+    });
+  });
 
   retryButton.addEventListener('click', () => {
     if (retryMessage && !sending) void deliver(retryMessage, true);
@@ -300,7 +335,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
 
   const open = () => {
     panel.hidden = false;
-    launcher.setAttribute('aria-expanded', 'true');
+    launcher?.setAttribute('aria-expanded', 'true');
     input.focus();
     // Warm up Turnstile so the first message isn't slowed down by the script load.
     ensureWidget().catch(() => undefined);
@@ -308,21 +343,27 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
 
   const close = () => {
     panel.hidden = true;
-    launcher.setAttribute('aria-expanded', 'false');
-    launcher.focus();
+    launcher?.setAttribute('aria-expanded', 'false');
+    launcher?.focus();
   };
 
-  launcher.addEventListener('click', () => (panel.hidden ? open() : close()));
-  closeButton.addEventListener('click', close);
-  panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      close();
-    }
-  });
+  if (!inline) {
+    launcher?.addEventListener('click', () => (panel.hidden ? open() : close()));
+    closeButton?.addEventListener('click', close);
+    panel.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        close();
+      }
+    });
+  }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     void submit();
+  });
+  input.addEventListener('focus', () => {
+    // Warm up Turnstile only when the visitor starts using the inline chat.
+    if (inline) ensureWidget().catch(() => undefined);
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -331,5 +372,5 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     }
   });
 
-  if (options.open) open();
+  if (options.open && !inline) open();
 }

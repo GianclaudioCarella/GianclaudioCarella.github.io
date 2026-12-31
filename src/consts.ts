@@ -105,11 +105,9 @@ export type NavItem =
  *  localize through the UI dictionary; give a page you add yourself a literal
  *  `label` instead — one of the two is required.
  *
- *  The landing page is currently Works at `/`. To make Blog the entry point
- *  later, point Works at `/works/` (and restore that listing page) and Blog
- *  at `/`. `matchPrefix` keeps nested routes highlighted when `href` is `/`. */
+ *  The full Works listing is at /works/, which also highlights nested routes. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: '/', labelKey: 'nav.works', matchPrefix: '/works/' },
+  { href: '/works/', labelKey: 'nav.works' },
   { href: '/blog/', labelKey: 'nav.blog' },
   { href: '/about/', labelKey: 'nav.about' },
   { href: '/search/', labelKey: 'nav.search' },

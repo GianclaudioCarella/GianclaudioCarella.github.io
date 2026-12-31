@@ -21,6 +21,8 @@ interface Props {
   description?: string;
   ogType?: 'website' | 'article';
   image?: string;
+  /** The page renders its own inline chat, so omit the floating widget. */
+  inlineChat?: boolean;
 }
 
 const siteName = SITE.title;
@@ -31,6 +33,7 @@ const {
   description = SITE.description,
   ogType = 'website',
   image,
+  inlineChat = false,
 } = Astro.props;
 
 // `Astro.site` comes from `site` in astro.config.mjs; fall back to the
@@ -139,7 +142,7 @@ const isActive = (item: (typeof NAV_ITEMS)[number]) =>
     </footer>
 
     <CodeCopy />
-    <SiteChat />
+    {!inlineChat && <SiteChat variant="floating" />}
 
     <script>
       // Delegated to `document` so the handler survives view-transition swaps
