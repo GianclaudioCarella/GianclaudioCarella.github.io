@@ -45,6 +45,12 @@ Cloudflare Workers Builds (the Cloudflare Git integration) uses:
 - Deploy command (pushes to `master`): `npx wrangler deploy`
 - Preview command (other branches and pull requests): `npx wrangler preview`, which publishes a preview URL for each pull request
 
+### Site chat assistant
+
+An optional chat widget answers visitors' questions about Gianclaudio's work,
+through a Worker proxy at `/api/chat` to the Allerac-one unit at
+https://career.allerac.ai. It is off until configured. See [docs/chat.md](docs/chat.md).
+
 ### Old GitHub Pages address
 
 The `Deploy to GitHub Pages` workflow runs only on a push or merge to `master`, or when started manually with `workflow_dispatch`. Pull requests do not deploy.

@@ -1,0 +1,114 @@
+# Site chat assistant
+
+A small chat widget on every page lets visitors ask an AI assistant about
+Gianclaudio's work. The assistant talks about Gianclaudio in the third person and
+runs on the Allerac-one unit at https://career.allerac.ai. It follows the pattern
+in Allerac/allerac-one `docs/domains/expose-agent-to-website.md` (the
+allerac-web side).
+
+The chat is **off by default**. Until it is configured, the widget stays hidden
+and the site looks exactly as before.
+
+## How it works
+
+```
+Visitor (browser)
+   |  POST /api/chat   { message, conversationId?, turnstileToken, locale }
+   v
+Worker gianclaudiocarella-site (worker/index.ts)
+   - only /api/* reaches the Worker (assets.run_worker_first)
+   - Origin must be https://gianclaudiocarella.com (or www)
+   - per-IP rate limit, 12 requests per minute
+   - Turnstile token checked with siteverify
+   - adds Authorization: Bearer <ALLERAC_API_KEY>
+   |  POST /api/v1/conversations              (only when no conversationId)
+   |  POST /api/v1/conversations/:id/messages
+   v
+career.allerac.ai — Control API v1
+```
+
+- `GET /api/chat/config` tells the widget whether the chat is enabled and
+  returns the public Turnstile site key.
+- `POST /api/chat` returns `{ conversationId, reply }` or `{ error }`.
+  Errors: `chat_disabled` (404), `forbidden_origin` (403),
+  `rate_limited` (429), `turnstile_failed` (403), `invalid_message` /
+  `invalid_json` / `invalid_conversation` (400),
+  `conversation_limit_reached` (409), `upstream_error` (502).
+- The Worker never sends `model` or `provider`; the unit picks its model.
+- When the unit answers `conversation_limit_reached`, the widget starts a new
+  conversation and resends the same message without showing an error.
+- All assumptions about the Control API response shape live in
+  `worker/allerac.ts`, so they can be adjusted once the real unit is tested.
+
+## Files
+
+- `worker/index.ts`: Worker entry, routing, origin check, rate limit, Turnstile.
+- `worker/allerac.ts`: Control API client and response parsing.
+- `src/components/SiteChat.astro`: widget markup and styles, added to
+  `BaseLayout.astro`. A small script asks `/api/chat/config` and reveals the
+  launcher only when the chat is enabled.
+- `src/components/chat-widget.ts`: widget behaviour, loaded on the first click.
+
+## Configuration
+
+| Name                   | Kind         | Where            | Purpose                                           |
+| ---------------------- | ------------ | ---------------- | ------------------------------------------------- |
+| `CHAT_ENABLED`         | var          | `wrangler.jsonc` | `"true"` turns the chat on. Default `"false"`.    |
+| `TURNSTILE_SITE_KEY`   | var (public) | `wrangler.jsonc` | Turnstile site key.                               |
+| `ALLERAC_BASE_URL`     | var          | `wrangler.jsonc` | `https://career.allerac.ai`.                      |
+| `ALLERAC_API_KEY`      | secret       | Wrangler secret  | Named, revocable key from the unit's Publish tab. |
+| `TURNSTILE_SECRET_KEY` | secret       | Wrangler secret  | Turnstile widget secret.                          |
+| `CHAT_RATE_LIMITER`    | binding      | `wrangler.jsonc` | Rate Limiting binding, 12 requests / 60 s per IP. |
+
+The chat only turns on when `CHAT_ENABLED` is `"true"` **and** the site key,
+both secrets and the rate limiter are present. A half-finished setup keeps the
+widget hidden.
+
+The Rate Limiting binding is used instead of Workers KV: it needs no namespace
+to be created (its `namespace_id` is just a number chosen within the account),
+so there is no placeholder id that could break a deploy, and it is built for
+this job. It counts per Cloudflare location, which is fine for abuse protection.
+
+## Setup before turning the chat on
+
+1. **Allerac side:** create the `career.allerac.ai` unit with a dedicated
+   non-admin bot account, and create a named key for the site (for example
+   "site production") in the unit's Publish tab.
+2. **Turnstile:** in the Cloudflare dashboard, open Turnstile and add a widget
+   named for the site chat, with hostnames `gianclaudiocarella.com` and
+   `www.gianclaudiocarella.com`, mode Managed.
+3. **Secrets:** from a checkout of this repository, with Wrangler logged in to
+   the account that owns `gianclaudiocarella-site`:
+
+   ```bash
+   npx wrangler secret put ALLERAC_API_KEY
+   npx wrangler secret put TURNSTILE_SECRET_KEY
+   ```
+
+   Each command asks for the value and deploys a new Worker version.
+
+4. **Turn on:** in `wrangler.jsonc`, set `TURNSTILE_SITE_KEY` to the widget's
+   site key and `CHAT_ENABLED` to `"true"`, then open a pull request.
+5. **Check:** after the merge, open https://gianclaudiocarella.com, confirm the
+   "Ask" button appears, and ask a question.
+
+To turn the chat off again, set `CHAT_ENABLED` back to `"false"`. To revoke
+access on the Allerac side, revoke the key in the unit's Publish tab.
+
+## Local development
+
+Create `.dev.vars` (ignored by git) with test values:
+
+```bash
+CHAT_ENABLED=true
+# Cloudflare's documented Turnstile test keys (always pass).
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+ALLERAC_API_KEY=local-test-key
+# Point at a mock of the Control API, or at the real unit.
+ALLERAC_BASE_URL=http://127.0.0.1:8799
+```
+
+Then run `npm run build` and `npx wrangler dev`. On localhost, requests from
+`http://localhost:*` and `http://127.0.0.1:*` are accepted; this never applies
+on the deployed site.

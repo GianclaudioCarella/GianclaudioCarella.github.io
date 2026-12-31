@@ -11,6 +11,7 @@ import { withBase } from '../lib/url';
 import { SITE, NAV_ITEMS } from '../consts';
 import { locale, navLabel, t } from '../i18n';
 import CodeCopy from '../components/CodeCopy.astro';
+import SiteChat from '../components/SiteChat.astro';
 import SocialLinks from '../components/SocialLinks.astro';
 
 interface Props {
@@ -138,6 +139,7 @@ const isActive = (item: (typeof NAV_ITEMS)[number]) =>
     </footer>
 
     <CodeCopy />
+    <SiteChat />
 
     <script>
       // Delegated to `document` so the handler survives view-transition swaps

@@ -1,0 +1,319 @@
+---
+// Site chat widget — an AI assistant that answers questions about Gianclaudio's work.
+//
+// Ships hidden. A tiny inline script asks GET /api/chat/config and only reveals
+// the launcher when the Worker reports the chat is enabled; the widget logic
+// (./chat-widget.ts) is a separate chunk loaded on the first click. While the
+// chat is disabled, visitors download only that small check.
+// See docs/chat.md.
+---
+
+<div class="site-chat" data-site-chat hidden transition:persist="site-chat">
+  <button
+    type="button"
+    class="site-chat-launcher"
+    data-chat-launcher
+    aria-expanded="false"
+    aria-controls="site-chat-panel"
+    aria-label="Ask about Gianclaudio's work"
+  >
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z"></path>
+    </svg>
+    <span>Ask</span>
+  </button>
+
+  <section
+    id="site-chat-panel"
+    class="site-chat-panel"
+    data-chat-panel
+    role="dialog"
+    aria-labelledby="site-chat-title"
+    hidden
+  >
+    <header class="site-chat-header">
+      <h2 id="site-chat-title">Ask about Gianclaudio</h2>
+      <button type="button" class="site-chat-close" data-chat-close aria-label="Close chat">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </header>
+    <p class="site-chat-intro">
+      This is an AI assistant that answers questions about Gianclaudio's work. It can make mistakes.
+    </p>
+    <div
+      class="site-chat-log"
+      data-chat-log
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+    >
+    </div>
+    <div class="site-chat-turnstile" data-chat-turnstile></div>
+    <form class="site-chat-form" data-chat-form>
+      <label class="site-chat-label" for="site-chat-input">Your question</label>
+      <div class="site-chat-row">
+        <textarea
+          id="site-chat-input"
+          data-chat-input
+          rows="1"
+          maxlength="2000"
+          placeholder="Ask about a project…"
+          autocomplete="off"></textarea>
+        <button type="submit" class="site-chat-send" data-chat-send>Send</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<script>
+  const reveal = async () => {
+    const root = document.querySelector('[data-site-chat]');
+    if (!(root instanceof HTMLElement) || root.dataset.chatChecked) return;
+    root.dataset.chatChecked = '1';
+    try {
+      const response = await fetch('/api/chat/config', { headers: { Accept: 'application/json' } });
+      if (!response.ok) return;
+      const config = (await response.json()) as { enabled?: boolean; turnstileSiteKey?: string };
+      if (config?.enabled !== true || typeof config.turnstileSiteKey !== 'string') return;
+      root.dataset.turnstileSiteKey = config.turnstileSiteKey;
+      root.hidden = false;
+      // Already opened earlier in this visit (e.g. restored after navigation).
+      if (root.dataset.chatLoading) void import('./chat-widget').then((m) => m.mountSiteChat(root));
+    } catch {
+      // Chat unavailable: keep the widget hidden.
+    }
+  };
+
+  const onClick = async (event: MouseEvent) => {
+    const launcher =
+      event.target instanceof Element ? event.target.closest('[data-chat-launcher]') : null;
+    if (!launcher) return;
+    const root = launcher.closest('[data-site-chat]');
+    if (!(root instanceof HTMLElement) || root.dataset.chatLoading) return;
+    root.dataset.chatLoading = '1';
+    try {
+      const module = await import('./chat-widget');
+      module.mountSiteChat(root, { open: true });
+    } catch {
+      delete root.dataset.chatLoading;
+    }
+  };
+
+  void reveal();
+  document.addEventListener('astro:page-load', () => void reveal());
+  document.addEventListener('click', (event) => void onClick(event));
+</script>
+
+<style>
+  .site-chat {
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-family: var(--font-body);
+    color: var(--color-text);
+  }
+
+  .site-chat-launcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.6rem 1rem;
+    border: var(--hairline);
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 20px color-mix(in oklch, var(--color-text), transparent 85%);
+  }
+
+  .site-chat-launcher:hover {
+    background: var(--color-accent-hover);
+  }
+
+  .site-chat-launcher:focus-visible,
+  .site-chat-close:focus-visible,
+  .site-chat-send:focus-visible,
+  .site-chat-form textarea:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .site-chat[hidden],
+  .site-chat-panel[hidden] {
+    display: none;
+  }
+
+  .site-chat-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(22rem, calc(100vw - 2rem));
+    height: min(32rem, calc(100dvh - 6rem));
+    margin-bottom: 0.75rem;
+    border: var(--hairline);
+    border-radius: 12px;
+    background: var(--color-bg);
+    box-shadow: 0 12px 40px color-mix(in oklch, var(--color-text), transparent 80%);
+    overflow: hidden;
+  }
+
+  .site-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    border-bottom: var(--hairline);
+    background: var(--color-surface);
+  }
+
+  .site-chat-header h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+
+  .site-chat-close {
+    border: 0;
+    background: transparent;
+    color: var(--color-muted);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0.2rem 0.4rem;
+    border-radius: 6px;
+  }
+
+  .site-chat-intro {
+    margin: 0;
+    padding: 0.65rem 1rem;
+    border-bottom: var(--hairline);
+    color: var(--color-muted);
+    font-size: 0.82rem;
+  }
+
+  .site-chat-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .site-chat-turnstile {
+    padding-inline: 1rem;
+  }
+
+  .site-chat-turnstile:empty {
+    display: none;
+  }
+
+  .site-chat-form {
+    padding: 0.65rem 1rem 0.85rem;
+    border-top: var(--hairline);
+  }
+
+  .site-chat-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .site-chat-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-end;
+  }
+
+  .site-chat-form textarea {
+    flex: 1;
+    resize: none;
+    min-height: 2.4rem;
+    max-height: 7rem;
+    padding: 0.5rem 0.65rem;
+    border: var(--hairline);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.92rem;
+  }
+
+  .site-chat-send {
+    padding: 0.5rem 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .site-chat-send:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-chat-panel {
+      animation: site-chat-in 160ms ease-out;
+    }
+  }
+
+  @keyframes site-chat-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+</style>
+
+<style is:global>
+  /* Messages are created by the widget script, so they can't carry Astro's scope attribute. */
+  .site-chat-msg {
+    max-width: 88%;
+    padding: 0.5rem 0.7rem;
+    border-radius: 10px;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .site-chat-msg-user {
+    align-self: flex-end;
+    background: var(--color-accent-soft);
+  }
+
+  .site-chat-msg-assistant {
+    align-self: flex-start;
+    background: var(--color-soft);
+  }
+
+  .site-chat-msg-status {
+    align-self: flex-start;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    padding-inline: 0.2rem;
+  }
+</style>
