@@ -33,6 +33,20 @@ interface ChatResponse {
 const STORAGE_KEY = 'site-chat-conversation';
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const TURNSTILE_TIMEOUT_MS = 30_000;
+// Three automatic retries over 23 seconds.
+const BUSY_RETRY_DELAYS_MS = [4000, 7000, 12_000];
+const MAX_BUSY_WAIT_MS = 30_000;
+const BUSY_TEXT =
+  "The assistant is chatting with other visitors right now. Hang on, I'll try again in a few seconds…";
+
+/** Parses Retry-After as seconds or an HTTP date. */
+function retryAfterMs(value: string | null): number {
+  if (!value) return 0;
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const date = Date.parse(trimmed);
+  return Number.isNaN(date) ? 0 : Math.max(0, date - Date.now());
+}
 
 let turnstileLoader: Promise<TurnstileApi> | undefined;
 
@@ -160,7 +174,12 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     } catch {
       // Non-JSON error page: treated as a generic failure below.
     }
-    return { ok: response.ok, status: response.status, data };
+    return {
+      ok: response.ok,
+      status: response.status,
+      data,
+      retryAfter: response.headers.get('Retry-After'),
+    };
   };
 
   const errorText = (code: string | undefined, status: number): string => {
@@ -173,26 +192,68 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     return 'Sorry, the assistant is unavailable right now. Please try again later.';
   };
 
-  const submit = async () => {
-    const message = input.value.trim();
+  const retryButton = root.querySelector<HTMLButtonElement>('[data-chat-retry]')!;
+  let retryMessage: string | undefined;
+  let exhaustedStatus: HTMLElement | undefined;
+
+  const deliver = async (message: string, manual: boolean) => {
     if (!message || sending) return;
     sending = true;
     sendButton.disabled = true;
-    addMessage('user', message);
-    input.value = '';
-    const status = addMessage('status', 'Thinking…');
+    retryButton.hidden = true;
+    retryMessage = undefined;
+    exhaustedStatus?.remove();
+    exhaustedStatus = undefined;
 
+    if (!manual) {
+      addMessage('user', message);
+      input.value = '';
+    }
+    let status = addMessage('status', 'Thinking…');
+    let currentStatus = 'Thinking…';
+
+    // The log announces added nodes, so replace the status element when it changes.
+    const setStatus = (text: string) => {
+      if (text === currentStatus) return;
+      status.remove();
+      status = addMessage('status', text);
+      currentStatus = text;
+    };
+
+    let finalStatusHandled = false;
     try {
-      let token = await getToken();
-      let result = await post(message, token, conversationId);
+      // Turnstile tokens are single-use: every attempt gets a fresh one.
+      const attempt = async () => post(message, await getToken(), conversationId);
+      let retries = 0;
+      let startedNewConversation = false;
+      let result = await attempt();
 
-      // The conversation hit the unit's message cap: start a new one and resend,
-      // without bothering the visitor. Turnstile tokens are single-use, so get a new one.
-      if (!result.ok && result.data.error === 'conversation_limit_reached') {
-        conversationId = undefined;
-        writeConversationId(undefined);
-        token = await getToken();
-        result = await post(message, token, undefined);
+      while (!result.ok) {
+        // The conversation hit the unit's message cap: start a new one and resend,
+        // without bothering the visitor.
+        if (result.data.error === 'conversation_limit_reached' && !startedNewConversation) {
+          startedNewConversation = true;
+          conversationId = undefined;
+          writeConversationId(undefined);
+          result = await attempt();
+          continue;
+        }
+
+        if (result.data.error === 'concurrency_limited') {
+          if (result.data.conversationId) {
+            conversationId = result.data.conversationId;
+            writeConversationId(conversationId);
+          }
+          const backoff = BUSY_RETRY_DELAYS_MS[retries];
+          const delay = Math.max(backoff ?? 0, retryAfterMs(result.retryAfter));
+          if (backoff === undefined || delay > MAX_BUSY_WAIT_MS) break;
+          retries += 1;
+          setStatus(BUSY_TEXT);
+          await new Promise<void>((resolve) => window.setTimeout(resolve, delay));
+          result = await attempt();
+          continue;
+        }
+        break;
       }
 
       if (result.ok && typeof result.data.reply === 'string') {
@@ -200,19 +261,42 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
         writeConversationId(conversationId);
         status.remove();
         addMessage('assistant', result.data.reply);
+        finalStatusHandled = true;
+      } else if (!result.ok && result.data.error === 'concurrency_limited') {
+        setStatus('Still busy — please try again in a couple of minutes.');
+        exhaustedStatus = status;
+        retryMessage = message;
+        retryButton.hidden = false;
+        finalStatusHandled = true;
       } else {
-        status.remove();
-        addMessage('status', errorText(result.data.error, result.status));
+        setStatus(errorText(result.data.error, result.status));
+        finalStatusHandled = true;
       }
     } catch {
-      status.remove();
-      addMessage('status', errorText(undefined, 0));
+      if (!finalStatusHandled) setStatus(errorText(undefined, 0));
     } finally {
       sending = false;
       sendButton.disabled = false;
-      input.focus();
+      // Retries can take a while: don't pull focus back if the visitor moved elsewhere.
+      const active = document.activeElement;
+      if (
+        !panel.hidden &&
+        (active === document.body ||
+          active === null ||
+          (panel.contains(active) && active !== input))
+      ) {
+        input.focus();
+      }
     }
   };
+
+  const submit = async () => {
+    await deliver(input.value.trim(), false);
+  };
+
+  retryButton.addEventListener('click', () => {
+    if (retryMessage && !sending) void deliver(retryMessage, true);
+  });
 
   const open = () => {
     panel.hidden = false;

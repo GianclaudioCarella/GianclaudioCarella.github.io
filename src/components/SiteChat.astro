@@ -58,6 +58,9 @@
       aria-relevant="additions"
     >
     </div>
+    <div class="site-chat-retry-row">
+      <button type="button" class="site-chat-retry" data-chat-retry hidden>Try again</button>
+    </div>
     <div class="site-chat-turnstile" data-chat-turnstile></div>
     <form class="site-chat-form" data-chat-form>
       <label class="site-chat-label" for="site-chat-input">Your question</label>
@@ -149,6 +152,7 @@
   .site-chat-launcher:focus-visible,
   .site-chat-close:focus-visible,
   .site-chat-send:focus-visible,
+  .site-chat-retry:focus-visible,
   .site-chat-form textarea:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
@@ -214,6 +218,26 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+  }
+
+  .site-chat-retry-row:has([hidden]) {
+    display: none;
+  }
+
+  .site-chat-retry-row {
+    padding: 0 1rem 0.75rem;
+  }
+
+  .site-chat-retry {
+    padding: 0.4rem 0.85rem;
+    border: var(--hairline);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
   }
 
   .site-chat-turnstile {

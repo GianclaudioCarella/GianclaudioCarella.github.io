@@ -33,10 +33,18 @@ career.allerac.ai — Control API v1
   Errors: `chat_disabled` (404), `forbidden_origin` (403),
   `rate_limited` (429), `turnstile_failed` (403), `invalid_message` /
   `invalid_json` / `invalid_conversation` (400),
-  `conversation_limit_reached` (409), `upstream_error` (502).
+  `conversation_limit_reached` (409), `concurrency_limited` (503),
+  `upstream_error` (502).
 - The Worker never sends `model` or `provider`; the unit picks its model.
 - When the unit answers `conversation_limit_reached`, the widget starts a new
   conversation and resends the same message without showing an error.
+- When the unit is busy (`concurrency_limited`, on either creating a conversation
+  or sending a message), the Worker answers 503 with the same code and forwards
+  the unit's `Retry-After` header when present. If the Worker had already
+  created a conversation, its id is returned too, so retries reuse it. The widget
+  tells the visitor the assistant is busy and retries the same message up to
+  three times (after 4, 7 and 12 seconds), with a fresh Turnstile token each
+  time. If the unit is still busy, the widget offers a "Try again" button.
 - All assumptions about the Control API response shape live in
   `worker/allerac.ts`, so they can be adjusted once the real unit is tested.
 

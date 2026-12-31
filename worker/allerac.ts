@@ -10,9 +10,11 @@ export interface AlleracConfig {
   apiKey: string;
 }
 
-export type AlleracResult =
-  | { ok: true; conversationId: string; reply: string }
-  | { ok: false; code: 'conversation_limit_reached' | 'upstream_error' };
+type AlleracFailure =
+  | { ok: false; code: 'conversation_limit_reached' | 'upstream_error' }
+  | { ok: false; code: 'concurrency_limited'; conversationId?: string; retryAfter?: string };
+
+export type AlleracResult = { ok: true; conversationId: string; reply: string } | AlleracFailure;
 
 const UPSTREAM_TIMEOUT_MS = 60_000;
 const CONVERSATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -74,7 +76,19 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-async function createConversation(config: AlleracConfig, title: string): Promise<string | null> {
+/** Maps concurrency_limited from either upstream endpoint to a distinct failure. */
+function concurrencyFailure(response: Response, payload: unknown): AlleracFailure | null {
+  if (parseErrorCode(payload) !== 'concurrency_limited') return null;
+  const retryAfter = response.headers.get('Retry-After')?.trim();
+  return retryAfter
+    ? { ok: false, code: 'concurrency_limited', retryAfter }
+    : { ok: false, code: 'concurrency_limited' };
+}
+
+async function createConversation(
+  config: AlleracConfig,
+  title: string,
+): Promise<string | AlleracFailure> {
   const response = await fetch(`${config.baseUrl}/api/v1/conversations`, {
     method: 'POST',
     headers: {
@@ -87,11 +101,12 @@ async function createConversation(config: AlleracConfig, title: string): Promise
   const payload = await readJson(response);
   if (!response.ok) {
     console.error(JSON.stringify({ event: 'allerac_create_failed', status: response.status }));
-    return null;
+    return concurrencyFailure(response, payload) ?? { ok: false, code: 'upstream_error' };
   }
   const id = parseConversationId(payload);
   if (!id) {
     console.error(JSON.stringify({ event: 'allerac_create_unparsed', status: response.status }));
+    return { ok: false, code: 'upstream_error' };
   }
   return id;
 }
@@ -110,7 +125,7 @@ export async function sendMessage(
     let activeId = conversationId;
     if (!activeId) {
       const created = await createConversation(config, message.slice(0, 50));
-      if (!created) return { ok: false, code: 'upstream_error' };
+      if (typeof created !== 'string') return created;
       activeId = created;
     }
 
@@ -136,6 +151,11 @@ export async function sendMessage(
       console.error(
         JSON.stringify({ event: 'allerac_message_failed', status: response.status, code }),
       );
+      const busy = concurrencyFailure(response, payload);
+      if (busy && !busy.ok && busy.code === 'concurrency_limited') {
+        // Reuse the conversation already created for this message when retrying.
+        return { ...busy, conversationId: activeId };
+      }
       return {
         ok: false,
         code:

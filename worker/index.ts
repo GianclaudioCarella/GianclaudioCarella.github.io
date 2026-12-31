@@ -191,6 +191,16 @@ async function handleChat(request: Request, url: URL, env: Env): Promise<Respons
   );
 
   if (!result.ok) {
+    if (result.code === 'concurrency_limited') {
+      return json(
+        {
+          error: 'concurrency_limited',
+          ...(result.conversationId ? { conversationId: result.conversationId } : {}),
+        },
+        503,
+        result.retryAfter ? { 'Retry-After': result.retryAfter } : {},
+      );
+    }
     return result.code === 'conversation_limit_reached'
       ? json({ error: 'conversation_limit_reached' }, 409)
       : json({ error: 'upstream_error' }, 502);
