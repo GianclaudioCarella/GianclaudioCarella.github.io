@@ -1,18 +1,34 @@
 // Allerac-one Control API v1 client.
 //
-// The exact response shape of career.allerac.ai is still to be confirmed with a
-// real request once the unit exists. Every assumption about that shape lives in
-// this file (see "Response parsing" below), so adjusting it later is a change
-// in one place.
+// The conversation and error shapes below were reported by the Allerac side.
+// The send-message response shape is not confirmed yet; its parsing is isolated
+// in parseReply and accepts several variants. All assumptions live in this file.
 
 export interface AlleracConfig {
   baseUrl: string;
   apiKey: string;
 }
 
+export type BusyCode = 'concurrency_limited' | 'upstream_rate_limited';
+
 type AlleracFailure =
   | { ok: false; code: 'conversation_limit_reached' | 'upstream_error' }
-  | { ok: false; code: 'concurrency_limited'; conversationId?: string; retryAfter?: string };
+  | {
+      ok: false;
+      code: BusyCode;
+      conversationId?: string;
+      retryAfter?: string;
+      retryAfterSeconds?: number;
+    };
+
+export function isBusyFailure(result: {
+  ok: boolean;
+  code?: string;
+}): result is Extract<AlleracFailure, { code: BusyCode }> {
+  return (
+    !result.ok && (result.code === 'concurrency_limited' || result.code === 'upstream_rate_limited')
+  );
+}
 
 export type AlleracResult = { ok: true; conversationId: string; reply: string } | AlleracFailure;
 
@@ -25,9 +41,9 @@ export function isConversationId(value: unknown): value is string {
 
 // ---------------------------------------------------------------------------
 // Response parsing. Documented envelope:
-//   create:  {"data": {"conversation": {"id": "..."}}}
-//   message: {"data": {"message": {"content": "..."}, "events": [...]}}
-//   error:   {"error": {"code": "conversation_limit_reached", ...}}
+//   create:  201 {"data": {"conversation": {"id": "...", "domainSlug": "career", ...}}}
+//   message: {"data": {"message": {"content": "..."}, "events": [...]}} (not confirmed)
+//   error:   {"error": {"code": "...", "message": "...", "details": {"retryAfterSeconds": 5}}}
 // ---------------------------------------------------------------------------
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,13 +53,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Returns the conversation id from a create-conversation response, or null. */
 export function parseConversationId(payload: unknown): string | null {
   if (!isRecord(payload)) return null;
-  const data = isRecord(payload.data) ? payload.data : payload;
-  const conversation = isRecord(data.conversation) ? data.conversation : null;
-  const id = conversation?.id ?? data.id;
+  const data = payload.data;
+  if (!isRecord(data) || !isRecord(data.conversation)) return null;
+  const id = data.conversation.id;
   return isConversationId(id) ? id : null;
 }
 
-/** Returns the assistant reply text from a send-message response, or null. */
+/**
+ * Returns the assistant reply text from a send-message response, or null.
+ * The exact shape is not confirmed yet, so this accepts several close variants.
+ */
 export function parseReply(payload: unknown): string | null {
   if (!isRecord(payload)) return null;
   const data = isRecord(payload.data) ? payload.data : payload;
@@ -76,13 +95,40 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** Maps concurrency_limited from either upstream endpoint to a distinct failure. */
-function concurrencyFailure(response: Response, payload: unknown): AlleracFailure | null {
-  if (parseErrorCode(payload) !== 'concurrency_limited') return null;
-  const retryAfter = response.headers.get('Retry-After')?.trim();
-  return retryAfter
-    ? { ok: false, code: 'concurrency_limited', retryAfter }
-    : { ok: false, code: 'concurrency_limited' };
+function secondsFromHeader(value: string): number | undefined {
+  if (/^\d+(\.\d+)?$/.test(value)) return Number(value);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, Math.ceil((date - Date.now()) / 1000));
+}
+
+function retryDelay(
+  response: Response,
+  payload: unknown,
+): { retryAfter: string; retryAfterSeconds?: number } | undefined {
+  const error = isRecord(payload) && isRecord(payload.error) ? payload.error : null;
+  const details = error && isRecord(error.details) ? error.details : null;
+  const seconds = details?.retryAfterSeconds;
+  if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0) {
+    return { retryAfter: String(Math.ceil(seconds)), retryAfterSeconds: seconds };
+  }
+  const header = response.headers.get('Retry-After')?.trim();
+  if (!header) return undefined;
+  const fromHeader = secondsFromHeader(header);
+  if (fromHeader === undefined || !Number.isFinite(fromHeader)) return undefined;
+  return { retryAfter: String(Math.ceil(fromHeader)), retryAfterSeconds: fromHeader };
+}
+
+/** Errors are identified by error.code, whatever the HTTP status. */
+function upstreamFailure(response: Response, payload: unknown): AlleracFailure | null {
+  const code = parseErrorCode(payload);
+  if (code === 'conversation_limit_reached') return { ok: false, code };
+  if (code === 'concurrency_limited' || code === 'rate_limited') {
+    // The unit's rate limit is not the site's own per-IP limit (429 rate_limited).
+    const busyCode: BusyCode =
+      code === 'rate_limited' ? 'upstream_rate_limited' : 'concurrency_limited';
+    return { ok: false, code: busyCode, ...retryDelay(response, payload) };
+  }
+  return response.ok ? null : { ok: false, code: 'upstream_error' };
 }
 
 async function createConversation(
@@ -95,13 +141,20 @@ async function createConversation(
       Authorization: `Bearer ${config.apiKey}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ title }),
+    body: JSON.stringify({ title, domainSlug: 'career' }),
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
   const payload = await readJson(response);
-  if (!response.ok) {
-    console.error(JSON.stringify({ event: 'allerac_create_failed', status: response.status }));
-    return concurrencyFailure(response, payload) ?? { ok: false, code: 'upstream_error' };
+  const failure = upstreamFailure(response, payload);
+  if (failure) {
+    console.error(
+      JSON.stringify({
+        event: 'allerac_create_failed',
+        status: response.status,
+        code: parseErrorCode(payload),
+      }),
+    );
+    return failure;
   }
   const id = parseConversationId(payload);
   if (!id) {
@@ -146,21 +199,20 @@ export async function sendMessage(
     );
     const payload = await readJson(response);
 
-    if (!response.ok) {
-      const code = parseErrorCode(payload);
+    const failure = upstreamFailure(response, payload);
+    if (failure) {
       console.error(
-        JSON.stringify({ event: 'allerac_message_failed', status: response.status, code }),
+        JSON.stringify({
+          event: 'allerac_message_failed',
+          status: response.status,
+          code: parseErrorCode(payload),
+        }),
       );
-      const busy = concurrencyFailure(response, payload);
-      if (busy && !busy.ok && busy.code === 'concurrency_limited') {
+      if (isBusyFailure(failure)) {
         // Reuse the conversation already created for this message when retrying.
-        return { ...busy, conversationId: activeId };
+        return { ...failure, conversationId: activeId };
       }
-      return {
-        ok: false,
-        code:
-          code === 'conversation_limit_reached' ? 'conversation_limit_reached' : 'upstream_error',
-      };
+      return failure;
     }
 
     const reply = parseReply(payload);

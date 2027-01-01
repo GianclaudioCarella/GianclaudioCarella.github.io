@@ -23,6 +23,7 @@ Worker gianclaudiocarella-site (worker/index.ts)
    - Turnstile token checked with siteverify
    - adds Authorization: Bearer <ALLERAC_API_KEY>
    |  POST /api/v1/conversations              (only when no conversationId)
+   |    { title, domainSlug: "career" }
    |  POST /api/v1/conversations/:id/messages
    v
 career.allerac.ai — Control API v1
@@ -38,19 +39,29 @@ career.allerac.ai — Control API v1
   `rate_limited` (429), `turnstile_failed` (403), `invalid_message` /
   `invalid_json` / `invalid_conversation` (400),
   `conversation_limit_reached` (409), `concurrency_limited` (503),
-  `upstream_error` (502).
+  `upstream_rate_limited` (503), `upstream_error` (502).
 - The Worker never sends `model` or `provider`; the unit picks its model.
+- Creating a conversation always sends `domainSlug: "career"`. The unit answers
+  201 with the conversation in `data.conversation`, and the Worker reads
+  `data.conversation.id`.
+- The Worker identifies errors by the unit's `error.code`, regardless of the
+  HTTP status.
 - When the unit answers `conversation_limit_reached`, the widget starts a new
   conversation and resends the same message without showing an error.
-- When the unit is busy (`concurrency_limited`, on either creating a conversation
-  or sending a message), the Worker answers 503 with the same code and forwards
-  the unit's `Retry-After` header when present. If the Worker had already
-  created a conversation, its id is returned too, so retries reuse it. The widget
-  tells the visitor the assistant is busy and retries the same message up to
-  three times (after 4, 7 and 12 seconds), with a fresh Turnstile token each
-  time. If the unit is still busy, the widget offers a "Try again" button.
-- All assumptions about the Control API response shape live in
-  `worker/allerac.ts`, so they can be adjusted once the real unit is tested.
+- When the unit returns `concurrency_limited` or `rate_limited` (429), either
+  while creating a conversation or while sending a message, the Worker answers
+  503 with `concurrency_limited` or `upstream_rate_limited`, respectively.
+  These are separate from the site's own per-IP limit, which is 429
+  `rate_limited` and is not retried automatically. The Worker forwards the wait
+  from `error.details.retryAfterSeconds`, or from the `Retry-After` header if
+  the body has none, in both the response body and the header. If the Worker had
+  already created a conversation, its id is returned too, so retries reuse it.
+  The widget tells the visitor the assistant is busy and retries the same
+  message up to three times (after 4, 7 and 12 seconds, or longer if the unit
+  asks for it, up to 30 seconds), with a fresh Turnstile token each time. If the
+  unit is still busy, the widget offers a "Try again" button.
+- The send-message response shape is not confirmed yet. Its parsing is isolated
+  in `parseReply` in `worker/allerac.ts` and accepts several close variants.
 
 ## Files
 
