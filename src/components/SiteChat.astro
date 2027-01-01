@@ -1,0 +1,770 @@
+---
+// Reusable chat UI — an AI assistant that answers questions about Gianclaudio's work.
+// Runs inline in the home hero or as a floating widget on other pages.
+//
+// Ships hidden. A small script asks GET /api/chat/config and reveals the chat
+// only when the Worker reports it is enabled. See docs/chat.md.
+interface Props {
+  variant?: 'floating' | 'inline';
+  suggestions?: string[];
+}
+
+const { variant = 'floating', suggestions = [] } = Astro.props;
+// Small decorative icons for the home page's suggested questions.
+const suggestionIcons = [
+  'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z',
+  'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
+  'M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5',
+  'M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6l8-3ZM9 12l2 2 4-4',
+];
+const inline = variant === 'inline';
+const id = inline ? 'site-chat-inline' : 'site-chat';
+---
+
+<div
+  class:list={['site-chat', { 'site-chat--inline': inline }]}
+  data-site-chat
+  data-chat-variant={variant}
+  hidden
+  transition:persist={inline ? undefined : 'site-chat'}
+>
+  {
+    !inline && (
+      <button
+        type="button"
+        class="site-chat-launcher"
+        data-chat-launcher
+        aria-expanded="false"
+        aria-controls={id + '-panel'}
+        aria-label="Ask about Gianclaudio's work"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z" />
+        </svg>
+        <span>Ask</span>
+      </button>
+    )
+  }
+
+  <section
+    id={id + '-panel'}
+    class="site-chat-panel"
+    data-chat-panel
+    role={inline ? 'region' : 'dialog'}
+    aria-label={inline ? "Ask about Gianclaudio's work" : undefined}
+    aria-labelledby={inline ? undefined : id + '-title'}
+    hidden={!inline}
+  >
+    {
+      !inline && (
+        <header class="site-chat-header">
+          <h2 id={id + '-title'}>Ask about Gianclaudio</h2>
+          <button type="button" class="site-chat-close" data-chat-close aria-label="Close chat">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </header>
+      )
+    }
+    {
+      !inline && (
+        <p class="site-chat-intro">
+          This is an AI assistant that answers questions about Gianclaudio's work. It can make
+          mistakes.
+        </p>
+      )
+    }
+    <div
+      class="site-chat-log"
+      data-chat-log
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+    >
+    </div>
+    <div class="site-chat-retry-row">
+      <button type="button" class="site-chat-retry" data-chat-retry hidden>Try again</button>
+    </div>
+    <div class="site-chat-turnstile" data-chat-turnstile></div>
+    <form class="site-chat-form" data-chat-form>
+      <label class="site-chat-label" for={id + '-input'}>Your question</label>
+      <div class="site-chat-row">
+        {
+          inline ? (
+            <>
+              <input
+                id={id + '-input'}
+                type="text"
+                data-chat-input
+                maxlength="2000"
+                placeholder="Type your question…"
+                autocomplete="off"
+                enterkeyhint="send"
+              />
+              <button
+                type="submit"
+                class="site-chat-send"
+                data-chat-send
+                aria-label="Send question"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+            </>
+          ) : (
+            <>
+              <textarea
+                id={id + '-input'}
+                data-chat-input
+                rows={1}
+                maxlength="2000"
+                placeholder="Ask about a project…"
+                autocomplete="off"
+              />
+              <button type="submit" class="site-chat-send" data-chat-send>
+                Send
+              </button>
+            </>
+          )
+        }
+      </div>
+    </form>
+    {
+      inline && suggestions.length > 0 && (
+        <div
+          class="site-chat-suggestions"
+          data-chat-suggestions
+          aria-label="Suggested questions"
+          role="group"
+        >
+          {suggestions.map((question, index) => (
+            <button type="button" class="site-chat-chip" data-chat-suggestion={question}>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d={suggestionIcons[index % suggestionIcons.length]} />
+              </svg>
+              <span>{question}</span>
+            </button>
+          ))}
+        </div>
+      )
+    }
+    <p class="site-chat-offline" data-chat-offline role="status" hidden></p>
+    {
+      inline && (
+        <p class="site-chat-intro">
+          This is an AI assistant that answers questions about Gianclaudio's work. It can make
+          mistakes.
+        </p>
+      )
+    }
+  </section>
+</div>
+
+<script>
+  const setHomeState = (root: HTMLElement, state: 'enabled' | 'disabled' | 'offline') => {
+    const hero = root.closest<HTMLElement>('[data-home-hero]');
+    if (hero) hero.dataset.homeState = state;
+  };
+
+  const showOffline = (root: HTMLElement, initial: boolean) => {
+    if (initial) {
+      root.hidden = true;
+      setHomeState(root, 'offline');
+      return;
+    }
+    // Keep any conversation already on screen, but stop offering new messages.
+    root
+      .querySelectorAll<HTMLElement>('[data-chat-form], [data-chat-suggestions], [data-chat-retry]')
+      .forEach((element) => {
+        element.hidden = true;
+      });
+    const offline = root.querySelector<HTMLElement>('[data-chat-offline]');
+    if (offline) {
+      offline.textContent =
+        'The assistant is unavailable right now. You can still explore the works below.';
+      offline.hidden = false;
+    }
+  };
+
+  const reveal = async () => {
+    for (const root of document.querySelectorAll<HTMLElement>('[data-site-chat]')) {
+      if (root.dataset.chatChecked) continue;
+      root.dataset.chatChecked = '1';
+      const inline = root.dataset.chatVariant === 'inline';
+      try {
+        const response = await fetch(
+          inline ? '/api/chat/config?availability=1' : '/api/chat/config',
+          { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) },
+        );
+        // A static host without the Worker has no chat endpoint.
+        if (response.status === 404) continue;
+        if (!response.ok) throw new Error('chat config unavailable');
+        const config = (await response.json()) as {
+          enabled?: boolean;
+          available?: boolean;
+          turnstileSiteKey?: string;
+        };
+        if (config?.enabled !== true || typeof config.turnstileSiteKey !== 'string') continue;
+        if (inline && config.available === false) {
+          showOffline(root, true);
+          continue;
+        }
+        root.dataset.turnstileSiteKey = config.turnstileSiteKey;
+        if (inline) {
+          // Match the keyboard and screen-reader order to the home hero's layout.
+          const panel = root.querySelector<HTMLElement>('[data-chat-panel]');
+          if (panel) {
+            for (const selector of [
+              '[data-chat-form]',
+              '.site-chat-intro',
+              '[data-chat-suggestions]',
+              '[data-chat-log]',
+              '.site-chat-retry-row',
+              '[data-chat-turnstile]',
+              '[data-chat-offline]',
+            ]) {
+              const element = panel.querySelector<HTMLElement>(':scope > ' + selector);
+              if (element) panel.appendChild(element);
+            }
+          }
+          const module = await import('./chat-widget');
+          module.mountSiteChat(root);
+          root.hidden = false;
+          setHomeState(root, 'enabled');
+        } else {
+          root.hidden = false;
+          // Already opened earlier in this visit (e.g. restored after navigation).
+          if (root.dataset.chatLoading)
+            void import('./chat-widget').then((m) => m.mountSiteChat(root));
+        }
+      } catch {
+        if (inline) showOffline(root, true);
+        // The floating chat stays hidden when unavailable.
+      }
+    }
+  };
+
+  const onClick = async (event: MouseEvent) => {
+    const launcher =
+      event.target instanceof Element ? event.target.closest('[data-chat-launcher]') : null;
+    if (!launcher) return;
+    const root = launcher.closest('[data-site-chat]');
+    if (!(root instanceof HTMLElement) || root.dataset.chatLoading) return;
+    root.dataset.chatLoading = '1';
+    try {
+      const module = await import('./chat-widget');
+      module.mountSiteChat(root, { open: true });
+    } catch {
+      delete root.dataset.chatLoading;
+    }
+  };
+
+  document.addEventListener('site-chat:unavailable', (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.chatVariant === 'inline') {
+      showOffline(event.target, false);
+    }
+  });
+
+  void reveal();
+  document.addEventListener('astro:page-load', () => void reveal());
+  document.addEventListener('click', (event) => void onClick(event));
+</script>
+
+<style>
+  .site-chat {
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-family: var(--font-body);
+    color: var(--color-text);
+  }
+
+  .site-chat-launcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.6rem 1rem;
+    border: var(--hairline);
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 20px color-mix(in oklch, var(--color-text), transparent 85%);
+  }
+
+  .site-chat-launcher:hover {
+    background: var(--color-accent-hover);
+  }
+
+  .site-chat-launcher:focus-visible,
+  .site-chat-close:focus-visible,
+  .site-chat-send:focus-visible,
+  .site-chat-retry:focus-visible,
+  .site-chat-form textarea:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .site-chat[hidden],
+  .site-chat-panel[hidden] {
+    display: none;
+  }
+
+  .site-chat-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(22rem, calc(100vw - 2rem));
+    height: min(32rem, calc(100dvh - 6rem));
+    margin-bottom: 0.75rem;
+    border: var(--hairline);
+    border-radius: 12px;
+    background: var(--color-bg);
+    box-shadow: 0 12px 40px color-mix(in oklch, var(--color-text), transparent 80%);
+    overflow: hidden;
+  }
+
+  .site-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    border-bottom: var(--hairline);
+    background: var(--color-surface);
+  }
+
+  .site-chat-header h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+
+  .site-chat-close {
+    border: 0;
+    background: transparent;
+    color: var(--color-muted);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0.2rem 0.4rem;
+    border-radius: 6px;
+  }
+
+  .site-chat-intro {
+    margin: 0;
+    padding: 0.65rem 1rem;
+    border-bottom: var(--hairline);
+    color: var(--color-muted);
+    font-size: 0.82rem;
+  }
+
+  .site-chat-log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .site-chat-retry-row:has([hidden]) {
+    display: none;
+  }
+
+  .site-chat-retry-row {
+    padding: 0 1rem 0.75rem;
+  }
+
+  .site-chat-retry {
+    padding: 0.4rem 0.85rem;
+    border: var(--hairline);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .site-chat-turnstile {
+    padding-inline: 1rem;
+  }
+
+  .site-chat-turnstile:empty {
+    display: none;
+  }
+
+  .site-chat-form {
+    padding: 0.65rem 1rem 0.85rem;
+    border-top: var(--hairline);
+  }
+
+  .site-chat-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .site-chat-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-end;
+  }
+
+  .site-chat-form textarea {
+    flex: 1;
+    resize: none;
+    min-height: 2.4rem;
+    max-height: 7rem;
+    padding: 0.5rem 0.65rem;
+    border: var(--hairline);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.92rem;
+  }
+
+  .site-chat-send {
+    padding: 0.5rem 0.9rem;
+    border: 0;
+    border-radius: 8px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .site-chat-send:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .site-chat--inline {
+    position: relative;
+    inset: auto;
+    z-index: auto;
+    display: block;
+    width: 100%;
+    margin-top: clamp(1.75rem, 4vw, 2.5rem);
+    text-align: left;
+  }
+
+  .site-chat--inline .site-chat-panel {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .site-chat--inline .site-chat-form {
+    order: 1;
+    padding: 0;
+    border: 0;
+  }
+
+  .site-chat--inline .site-chat-row {
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem;
+    border: 1px solid color-mix(in oklch, var(--color-text) 14%, transparent);
+    border-radius: 999px;
+    background: var(--color-bg);
+    box-shadow: 0 12px 32px color-mix(in oklch, var(--color-text), transparent 90%);
+  }
+
+  .site-chat--inline .site-chat-row:focus-within {
+    border-color: var(--color-accent);
+    box-shadow:
+      0 0 0 3px color-mix(in oklch, var(--color-accent) 30%, transparent),
+      0 12px 32px color-mix(in oklch, var(--color-text), transparent 90%);
+  }
+
+  .site-chat--inline .site-chat-form input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 3rem;
+    padding: 0 0.25rem 0 1.1rem;
+    border: 0;
+    border-radius: 999px;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .site-chat--inline .site-chat-form input::placeholder {
+    color: var(--color-muted);
+    opacity: 1;
+  }
+
+  .site-chat--inline .site-chat-send {
+    display: inline-flex;
+    flex: 0 0 3rem;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .site-chat--inline .site-chat-send:hover:not(:disabled) {
+    background: var(--color-accent-hover);
+  }
+
+  .site-chat-suggestions {
+    order: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    width: min(100%, 40rem);
+    margin: 1.5rem auto 0;
+  }
+
+  .site-chat--inline .site-chat-panel:has(.site-chat-log:not(:empty)) .site-chat-suggestions {
+    display: none;
+  }
+
+  .site-chat--inline .site-chat-panel:has(.site-chat-log:not(:empty)) {
+    margin-top: -0.5rem;
+  }
+
+  .site-chat-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.75rem 1.1rem;
+    border: 1px solid color-mix(in oklch, var(--color-text) 13%, transparent);
+    border-radius: 12px;
+    background: color-mix(in oklch, var(--color-bg) 58%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .site-chat-chip svg {
+    flex: none;
+    color: var(--color-accent);
+  }
+
+  .site-chat-chip:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    background: color-mix(in oklch, var(--color-bg) 82%, transparent);
+  }
+
+  .site-chat-chip:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .site-chat-chip:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .site-chat--inline .site-chat-intro {
+    order: 2;
+    padding: 0.65rem 0.5rem 0;
+    border: 0;
+    color: var(--color-text);
+    opacity: 0.8;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    text-align: center;
+  }
+
+  .site-chat--inline .site-chat-log {
+    order: 4;
+    flex: none;
+    gap: 0.75rem;
+    max-height: min(32rem, 60dvh);
+    margin-top: 1.5rem;
+    padding: 0.15rem;
+    scroll-padding-block: 0.5rem;
+  }
+
+  .site-chat--inline .site-chat-log:empty {
+    display: none;
+  }
+
+  .site-chat--inline .site-chat-retry-row {
+    order: 5;
+    padding: 0.75rem 0 0;
+  }
+
+  .site-chat--inline .site-chat-turnstile {
+    order: 6;
+    display: flex;
+    justify-content: center;
+    padding: 0.75rem 0 0;
+  }
+
+  .site-chat--inline .site-chat-turnstile:empty {
+    display: none;
+  }
+
+  .site-chat--inline .site-chat-offline {
+    order: 7;
+    padding: 1rem 0 0;
+    color: var(--color-text);
+    text-align: center;
+  }
+
+  .site-chat-offline {
+    margin: 0;
+    padding: 1rem;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+  }
+
+  .site-chat [hidden] {
+    display: none;
+  }
+
+  @media (max-width: 36rem) {
+    .site-chat--inline .site-chat-form input {
+      height: 2.75rem;
+      padding-left: 0.9rem;
+      font-size: 16px;
+    }
+
+    .site-chat--inline .site-chat-send {
+      flex-basis: 2.75rem;
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+
+    .site-chat-chip {
+      padding: 0.7rem 0.9rem;
+    }
+
+    .site-chat--inline .site-chat-log {
+      max-height: 65dvh;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .site-chat-panel {
+      animation: site-chat-in 160ms ease-out;
+    }
+  }
+
+  @keyframes site-chat-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+</style>
+
+<style is:global>
+  /* Messages are created by the widget script, so they can't carry Astro's scope attribute. */
+  .site-chat-msg {
+    max-width: 88%;
+    padding: 0.5rem 0.7rem;
+    border-radius: 10px;
+    font-size: 0.92rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .site-chat-msg-user {
+    align-self: flex-end;
+    background: var(--color-accent-soft);
+  }
+
+  .site-chat-msg-assistant {
+    align-self: flex-start;
+    background: var(--color-soft);
+  }
+
+  .site-chat-msg-status {
+    align-self: flex-start;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    padding-inline: 0.2rem;
+  }
+
+  .site-chat--inline .site-chat-msg {
+    margin: 0;
+    padding: 0.7rem 1rem;
+    border-radius: 14px;
+    color: var(--color-text);
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  .site-chat--inline .site-chat-msg-user {
+    background: color-mix(in oklch, var(--color-accent) 18%, var(--color-bg));
+  }
+
+  .site-chat--inline .site-chat-msg-assistant {
+    max-width: 94%;
+    border: 1px solid color-mix(in oklch, var(--color-text) 10%, transparent);
+    background: color-mix(in oklch, var(--color-bg) 88%, transparent);
+  }
+
+  .site-chat--inline .site-chat-msg-status {
+    padding: 0.35rem 0.75rem;
+    background: color-mix(in oklch, var(--color-bg) 80%, transparent);
+    color: var(--color-text);
+    font-size: 0.88rem;
+  }
+</style>
