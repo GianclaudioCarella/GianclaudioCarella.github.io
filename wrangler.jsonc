@@ -19,9 +19,9 @@
   "vars": {
     // Feature flag: the chat widget stays hidden and /api/chat answers 404
     // until this is "true" AND the Turnstile site key and both secrets are set.
-    "CHAT_ENABLED": "false",
+    "CHAT_ENABLED": "true",
     // Public Turnstile site key. Fill in after creating the Turnstile widget.
-    "TURNSTILE_SITE_KEY": "",
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAHMfOFXC5qc5QiKE",
     "ALLERAC_BASE_URL": "https://career.allerac.ai",
   },
   // Per-IP rate limit for /api/chat: 12 requests per minute.
