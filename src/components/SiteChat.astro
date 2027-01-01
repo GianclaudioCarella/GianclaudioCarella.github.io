@@ -36,7 +36,6 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
         data-chat-launcher
         aria-expanded="false"
         aria-controls={id + '-panel'}
-        aria-label="Ask about Gianclaudio's work"
       >
         <svg
           aria-hidden="true"
@@ -51,7 +50,7 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
         >
           <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12Z" />
         </svg>
-        <span>Ask</span>
+        <span>Ask my AI</span>
       </button>
     )
   }
@@ -61,28 +60,21 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
     class="site-chat-panel"
     data-chat-panel
     role={inline ? 'region' : 'dialog'}
-    aria-label={inline ? "Ask about Gianclaudio's work" : undefined}
+    aria-label={inline ? "Ask Gianclaudio's AI" : undefined}
     aria-labelledby={inline ? undefined : id + '-title'}
     hidden={!inline}
   >
     {
       !inline && (
         <header class="site-chat-header">
-          <h2 id={id + '-title'}>Ask about Gianclaudio</h2>
+          <h2 id={id + '-title'}>Gianclaudio's AI</h2>
           <button type="button" class="site-chat-close" data-chat-close aria-label="Close chat">
             <span aria-hidden="true">&times;</span>
           </button>
         </header>
       )
     }
-    {
-      !inline && (
-        <p class="site-chat-intro">
-          This is an AI assistant that answers questions about Gianclaudio's work. It can make
-          mistakes.
-        </p>
-      )
-    }
+    {!inline && <p class="site-chat-intro">Gianclaudio's AI can make mistakes.</p>}
     <div
       class="site-chat-log"
       data-chat-log
@@ -96,7 +88,7 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
     </div>
     <div class="site-chat-turnstile" data-chat-turnstile></div>
     <form class="site-chat-form" data-chat-form>
-      <label class="site-chat-label" for={id + '-input'}>Your question</label>
+      <label class="site-chat-label" for={id + '-input'}>Ask Gianclaudio's AI</label>
       <div class="site-chat-row">
         {
           inline ? (
@@ -106,7 +98,7 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
                 type="text"
                 data-chat-input
                 maxlength="2000"
-                placeholder="Type your question…"
+                placeholder="Ask about my work, projects or experience…"
                 autocomplete="off"
                 enterkeyhint="send"
               />
@@ -138,7 +130,7 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
                 data-chat-input
                 rows={1}
                 maxlength="2000"
-                placeholder="Ask about a project…"
+                placeholder="Ask about my work, projects or experience…"
                 autocomplete="off"
               />
               <button type="submit" class="site-chat-send" data-chat-send>
@@ -179,14 +171,7 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
       )
     }
     <p class="site-chat-offline" data-chat-offline role="status" hidden></p>
-    {
-      inline && (
-        <p class="site-chat-intro">
-          This is an AI assistant that answers questions about Gianclaudio's work. It can make
-          mistakes.
-        </p>
-      )
-    }
+    {inline && <p class="site-chat-intro">Gianclaudio's AI can make mistakes.</p>}
   </section>
 </div>
 
@@ -454,7 +439,8 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
   .site-chat-form textarea {
     flex: 1;
     resize: none;
-    min-height: 2.4rem;
+    /* Two lines, so the placeholder stays fully visible in the narrow panel. */
+    min-height: 3.4rem;
     max-height: 7rem;
     padding: 0.5rem 0.65rem;
     border: var(--hairline);
@@ -679,6 +665,7 @@ const id = inline ? 'site-chat-inline' : 'site-chat';
 
   @media (max-width: 36rem) {
     .site-chat--inline .site-chat-form input {
+      text-overflow: ellipsis;
       height: 2.75rem;
       padding-left: 0.9rem;
       font-size: 16px;

@@ -136,7 +136,7 @@ this job. It counts per Cloudflare location, which is fine for abuse protection.
 4. **Turn on:** in `wrangler.jsonc`, set `TURNSTILE_SITE_KEY` to the widget's
    site key and `CHAT_ENABLED` to `"true"`, then open a pull request.
 5. **Check:** after the merge, open https://gianclaudiocarella.com, confirm the
-   "Ask" button appears, and ask a question.
+   "Ask my AI" button appears, and ask a question.
 
 To turn the chat off again, set `CHAT_ENABLED` back to `"false"`. To revoke
 access on the Allerac side, revoke the key in the unit's Publish tab.
