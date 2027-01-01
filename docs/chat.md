@@ -1,6 +1,6 @@
 # Site chat assistant
 
-An inline chat at the top of the home page and a floating chat widget on every other page let visitors ask an AI assistant about
+A chat form at the top of the home page and a floating "Ask my AI" link on every other page lead to the full-page chat at `/chat/`, where visitors ask an AI assistant about
 Gianclaudio's work. The assistant talks about Gianclaudio in the third person and
 runs on the Allerac-one unit at https://career.allerac.ai. It follows the pattern
 in Allerac/allerac-one `docs/domains/expose-agent-to-website.md` (the
@@ -83,17 +83,27 @@ use a photo instead, add the image to `public/` and set `homeHeroPhoto` in
 This sets the `--home-hero-photo` CSS variable and adds an overlay in the theme's
 background colour so the text stays readable in light and dark mode.
 
+## Chat page
+
+The home hero input and suggested-question cards open `/chat/?ask=<question>`.
+The chat page removes the `ask` parameter from the address and sends the
+question once. The conversation id and the visible messages are kept in
+`sessionStorage`, so refreshing or returning to `/chat/` continues the same
+conversation. **New chat** clears both. The page is marked `noindex` and is left
+out of the sitemap. If the chat is disabled or the unit is offline, the page
+shows a friendly message with links to Works and About.
+
 ## Files
 
 - `worker/index.ts`: Worker entry, routing, origin check, rate limit, Turnstile.
 - `worker/allerac.ts`: Control API client and response parsing.
-- `src/components/SiteChat.astro`: reusable chat markup and styles.
-  `variant="inline"` renders the home hero chat with suggested questions;
-  `variant="floating"` (the default) is added by `BaseLayout.astro` to other
-  pages. The home page has no floating widget. A small script asks
-  `/api/chat/config` and reveals the chat only when it is enabled.
-- `src/components/chat-widget.ts`: shared chat behaviour, loaded when the inline
-  chat is revealed or when the floating launcher is first clicked.
+- `src/components/SiteChat.astro`: entry points to the chat page.
+  `variant="inline"` renders the home hero form with suggested questions;
+  `variant="floating"` (the default) is a floating link to `/chat/`, added by
+  `BaseLayout.astro` to other pages. A small script asks `/api/chat/config` and
+  reveals them only when the chat is enabled.
+- `src/pages/chat.astro`: the full-page chat.
+- `src/components/chat-widget.ts`: chat behaviour, used by the chat page.
 
 ## Configuration
 

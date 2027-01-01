@@ -1,4 +1,4 @@
-// Chat widget behaviour for the inline and floating variants of SiteChat.astro.
+// Shared chat client for the full-page chat at /chat/.
 // Talks only to this site's own /api/chat proxy; never sees the Allerac key.
 
 interface TurnstileApi {
@@ -41,6 +41,18 @@ function isBusyError(code: string | undefined): boolean {
 }
 
 const STORAGE_KEY = 'site-chat-conversation';
+const MESSAGES_KEY = 'site-chat-messages';
+const INTERRUPTED_TEXT = 'This reply was interrupted. Please send your message again.';
+
+type MessageKind = 'user' | 'assistant' | 'status';
+interface StoredMessage {
+  kind: MessageKind;
+  text: string;
+}
+interface StoredChat {
+  messages: StoredMessage[];
+  retryMessage?: string;
+}
 const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const TURNSTILE_TIMEOUT_MS = 30_000;
 // Three automatic retries over 23 seconds.
@@ -96,20 +108,71 @@ function pageLocale(): string {
   return (document.documentElement.lang || 'en').slice(0, 2).toLowerCase();
 }
 
-export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {}): void {
-  if (root.dataset.chatMounted) return;
+function isKind(value: unknown): value is MessageKind {
+  return value === 'user' || value === 'assistant' || value === 'status';
+}
+
+function readStoredChat(): StoredChat {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(MESSAGES_KEY) ?? 'null') as StoredChat | null;
+    if (!value || !Array.isArray(value.messages)) return { messages: [] };
+    return {
+      messages: value.messages.filter((m) => m && isKind(m.kind) && typeof m.text === 'string'),
+      retryMessage: typeof value.retryMessage === 'string' ? value.retryMessage : undefined,
+    };
+  } catch {
+    return { messages: [] };
+  }
+}
+
+function renderMessage(root: HTMLElement, kind: MessageKind, text: string): HTMLElement {
+  const log = root.querySelector<HTMLElement>('[data-chat-log]')!;
+  const template = root.querySelector<HTMLTemplateElement>('[data-chat-avatar]');
+  const element = document.createElement('div');
+  element.className = 'site-chat-msg site-chat-msg-' + kind;
+  element.dataset.kind = kind;
+  if (kind !== 'user' && template) element.appendChild(template.content.cloneNode(true));
+  const content = document.createElement('p');
+  content.className = 'site-chat-text';
+  content.textContent = text;
+  element.appendChild(content);
+  log.appendChild(element);
+  log.scrollTop = log.scrollHeight;
+  return element;
+}
+
+/** Shows the saved conversation, even when the chat cannot send new messages. */
+export function restoreSiteChat(root: HTMLElement): void {
+  if (root.dataset.chatRestored) return;
+  root.dataset.chatRestored = '1';
+  const stored = readStoredChat();
+  stored.messages.forEach((message, index) => {
+    const interrupted =
+      message.kind === 'status' && (message.text === 'Thinking…' || message.text === BUSY_TEXT);
+    const element = renderMessage(
+      root,
+      message.kind,
+      interrupted ? INTERRUPTED_TEXT : message.text,
+    );
+    if (stored.retryMessage && index === stored.messages.length - 1) {
+      element.dataset.retryStatus = '1';
+    }
+  });
+  root.toggleAttribute('data-chat-has-messages', stored.messages.length > 0);
+}
+
+export function mountSiteChat(root: HTMLElement): { send: (message: string) => void } {
+  if (root.dataset.chatMounted) return { send: () => {} };
   root.dataset.chatMounted = '1';
 
-  const inline = root.dataset.chatVariant === 'inline';
-  const launcher = root.querySelector<HTMLButtonElement>('[data-chat-launcher]');
   const panel = root.querySelector<HTMLElement>('[data-chat-panel]')!;
-  const closeButton = root.querySelector<HTMLButtonElement>('[data-chat-close]');
-  const suggestions = [...root.querySelectorAll<HTMLButtonElement>('[data-chat-suggestion]')];
   const log = root.querySelector<HTMLElement>('[data-chat-log]')!;
   const form = root.querySelector<HTMLFormElement>('[data-chat-form]')!;
-  const input = root.querySelector<HTMLTextAreaElement | HTMLInputElement>('[data-chat-input]')!;
+  const input = root.querySelector<HTMLInputElement>('[data-chat-input]')!;
   const sendButton = root.querySelector<HTMLButtonElement>('[data-chat-send]')!;
   const turnstileMount = root.querySelector<HTMLElement>('[data-chat-turnstile]')!;
+  const retryButton = root.querySelector<HTMLButtonElement>('[data-chat-retry]')!;
+  const newChatButton = root.querySelector<HTMLButtonElement>('[data-chat-new]')!;
   const siteKey = root.dataset.turnstileSiteKey ?? '';
 
   let conversationId = readConversationId();
@@ -117,13 +180,32 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
   let widgetId: string | undefined;
   let pendingToken:
     { resolve: (token: string) => void; reject: (error: Error) => void } | undefined;
+  let retryMessage: string | undefined = readStoredChat().retryMessage;
 
-  const addMessage = (kind: 'user' | 'assistant' | 'status', text: string): HTMLElement => {
-    const element = document.createElement('p');
-    element.className = `site-chat-msg site-chat-msg-${kind}`;
-    element.textContent = text;
-    log.appendChild(element);
-    log.scrollTop = log.scrollHeight;
+  restoreSiteChat(root);
+  let exhaustedStatus: HTMLElement | undefined =
+    log.querySelector<HTMLElement>('[data-retry-status]') ?? undefined;
+  retryButton.hidden = !retryMessage;
+
+  const save = () => {
+    const messages: StoredMessage[] = [...log.children].flatMap((child) => {
+      const element = child as HTMLElement;
+      const kind = element.dataset.kind;
+      const content = element.querySelector('.site-chat-text');
+      return isKind(kind) && content ? [{ kind, text: content.textContent ?? '' }] : [];
+    });
+    root.toggleAttribute('data-chat-has-messages', messages.length > 0);
+    try {
+      if (messages.length === 0) sessionStorage.removeItem(MESSAGES_KEY);
+      else sessionStorage.setItem(MESSAGES_KEY, JSON.stringify({ messages, retryMessage }));
+    } catch {
+      // Storage blocked: the conversation just won't survive a reload.
+    }
+  };
+
+  const addMessage = (kind: MessageKind, text: string): HTMLElement => {
+    const element = renderMessage(root, kind, text);
+    save();
     return element;
   };
 
@@ -210,15 +292,11 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     return 'Sorry, the assistant is unavailable right now. Please try again later.';
   };
 
-  const retryButton = root.querySelector<HTMLButtonElement>('[data-chat-retry]')!;
-  let retryMessage: string | undefined;
-  let exhaustedStatus: HTMLElement | undefined;
-
   const deliver = async (message: string, manual: boolean) => {
     if (!message || sending) return;
     sending = true;
+    newChatButton.disabled = true;
     sendButton.disabled = true;
-    suggestions.forEach((button) => (button.disabled = true));
     const storedConversation = readConversationId();
     if (storedConversation) conversationId = storedConversation;
     retryButton.hidden = true;
@@ -239,6 +317,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
       status.remove();
       status = addMessage('status', text);
       currentStatus = text;
+      save();
     };
 
     let finalStatusHandled = false;
@@ -298,10 +377,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
         retryMessage = message;
         retryButton.hidden = false;
         finalStatusHandled = true;
-      } else if (
-        inline &&
-        (result.data.error === 'upstream_error' || result.data.error === 'chat_disabled')
-      ) {
+      } else if (result.data.error === 'upstream_error' || result.data.error === 'chat_disabled') {
         status.remove();
         notifyOffline();
         finalStatusHandled = true;
@@ -316,17 +392,14 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
       }
     } catch {
       if (!finalStatusHandled) {
-        if (inline) {
-          status.remove();
-          notifyOffline();
-        } else {
-          setStatus(errorText(undefined, 0));
-        }
+        status.remove();
+        notifyOffline();
       }
     } finally {
       sending = false;
+      newChatButton.disabled = false;
+      save();
       sendButton.disabled = false;
-      suggestions.forEach((button) => (button.disabled = false));
       // Retries can take a while: don't pull focus back if the visitor moved elsewhere.
       const active = document.activeElement;
       if (
@@ -335,7 +408,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
           active === null ||
           (panel.contains(active) && active !== input))
       ) {
-        input.focus({ preventScroll: inline });
+        input.focus({ preventScroll: true });
       }
     }
   };
@@ -348,53 +421,30 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     await deliver(input.value.trim(), false);
   };
 
-  suggestions.forEach((button) => {
-    button.addEventListener('click', () => {
-      const question = button.dataset.chatSuggestion;
-      if (!question || sending) return;
-      const draft = input.value;
-      const delivered = deliver(question, false);
-      input.value = draft;
-      if (inline) input.focus({ preventScroll: true });
-      void delivered;
-    });
-  });
-
   retryButton.addEventListener('click', () => {
     if (retryMessage && !sending) void deliver(retryMessage, true);
   });
 
-  const open = () => {
-    panel.hidden = false;
-    launcher?.setAttribute('aria-expanded', 'true');
-    input.focus();
-    // Warm up Turnstile so the first message isn't slowed down by the script load.
-    ensureWidget().catch(() => undefined);
-  };
+  newChatButton.addEventListener('click', () => {
+    if (sending) return;
+    conversationId = undefined;
+    writeConversationId(undefined);
+    retryMessage = undefined;
+    exhaustedStatus = undefined;
+    retryButton.hidden = true;
+    log.replaceChildren();
+    input.value = '';
+    save();
+    input.focus({ preventScroll: true });
+  });
 
-  const close = () => {
-    panel.hidden = true;
-    launcher?.setAttribute('aria-expanded', 'false');
-    launcher?.focus();
-  };
-
-  if (!inline) {
-    launcher?.addEventListener('click', () => (panel.hidden ? open() : close()));
-    closeButton?.addEventListener('click', close);
-    panel.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        close();
-      }
-    });
-  }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     void submit();
   });
   input.addEventListener('focus', () => {
-    // Warm up Turnstile only when the visitor starts using the inline chat.
-    if (inline) ensureWidget().catch(() => undefined);
+    // Warm up Turnstile only when the visitor starts using the chat.
+    ensureWidget().catch(() => undefined);
   });
   form.addEventListener('keydown', (event) => {
     if (event.target === input && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -403,5 +453,17 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     }
   });
 
-  if (options.open && !inline) open();
+  return { send: (message: string) => void deliver(message, false) };
+}
+
+/** Clears the saved conversation and its visible messages, also while the chat is offline. */
+export function clearSavedChat(root: HTMLElement): void {
+  writeConversationId(undefined);
+  try {
+    sessionStorage.removeItem(MESSAGES_KEY);
+  } catch {
+    // Storage blocked: nothing was saved.
+  }
+  root.querySelector('[data-chat-log]')?.replaceChildren();
+  root.removeAttribute('data-chat-has-messages');
 }
