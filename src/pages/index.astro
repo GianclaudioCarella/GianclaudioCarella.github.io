@@ -75,9 +75,10 @@ const personSchema = {
   >
     <div class="home-hero-inner">
       <h1 class="sr-only">{homeTitle}</h1>
-      <p class="home-heading">What would you like to know about Gianclaudio?</p>
-      <p class="home-subline home-subline--online">Ask about his work, projects and experience.</p>
-      <p class="home-subline home-subline--fallback">Explore his work, projects and experience.</p>
+      <p class="home-heading home-heading--online">Ask Gianclaudio's AI</p>
+      <p class="home-heading home-heading--fallback">Hi, I'm Gianclaudio.</p>
+      <p class="home-subline home-subline--online">It knows my work, projects and experience.</p>
+      <p class="home-subline home-subline--fallback">Software engineer in Barcelona.</p>
 
       <SiteChat variant="inline" suggestions={suggestions} />
 
@@ -194,15 +195,21 @@ const personSchema = {
     text-wrap: balance;
   }
 
+  .home-heading--online,
   .home-subline--online,
   .home-offline {
     display: none;
+  }
+
+  .home-hero[data-home-state='enabled'] .home-heading--online {
+    display: block;
   }
 
   .home-hero[data-home-state='enabled'] .home-subline--online {
     display: block;
   }
 
+  .home-hero[data-home-state='enabled'] .home-heading--fallback,
   .home-hero[data-home-state='enabled'] .home-subline--fallback,
   .home-hero[data-home-state='enabled'] .home-fallback {
     display: none;
