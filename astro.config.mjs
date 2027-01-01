@@ -9,7 +9,12 @@ import { remarkReadingTime } from './remark-reading-time.mjs';
 export default defineConfig({
   // Custom domain on Cloudflare Workers — no `base` subpath.
   site: 'https://gianclaudiocarella.com',
-  integrations: [mdx(), sitemap()],
+  integrations: [
+    mdx(),
+    sitemap({
+      filter: (page) => !/^\/chat\/?$/.test(new URL(page).pathname),
+    }),
+  ],
   markdown: {
     processor: unified({
       remarkPlugins: [remarkReadingTime],

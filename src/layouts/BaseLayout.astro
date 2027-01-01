@@ -23,6 +23,10 @@ interface Props {
   image?: string;
   /** The page renders its own inline chat, so omit the floating widget. */
   inlineChat?: boolean;
+  /** Exclude this page from search engine indexes. */
+  noindex?: boolean;
+  /** Full-height chat page without the footer or floating link. */
+  chatPage?: boolean;
 }
 
 const siteName = SITE.title;
@@ -34,6 +38,8 @@ const {
   ogType = 'website',
   image,
   inlineChat = false,
+  noindex = false,
+  chatPage = false,
 } = Astro.props;
 
 // `Astro.site` comes from `site` in astro.config.mjs; fall back to the
@@ -64,6 +70,7 @@ const isActive = (item: (typeof NAV_ITEMS)[number]) =>
     <link rel="canonical" href={canonicalURL} />
     <link rel="sitemap" href={withBase('/sitemap-index.xml')} />
     <link rel="alternate" type="application/rss+xml" title={siteName} href={withBase('/rss.xml')} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
     <title>{fullTitle}</title>
 
     {/* Astro comment syntax — an HTML comment here would ship on every page. */}
@@ -109,7 +116,7 @@ const isActive = (item: (typeof NAV_ITEMS)[number]) =>
       })();
     </script>
   </head>
-  <body>
+  <body class:list={[{ 'chat-body': chatPage }]}>
     <header class="site-header">
       <a class="brand" href={withBase('/')} aria-label={t('nav.brandHome', { site: siteName })}>
         <span>{siteName}</span>
@@ -142,7 +149,7 @@ const isActive = (item: (typeof NAV_ITEMS)[number]) =>
     </footer>
 
     <CodeCopy />
-    {!inlineChat && <SiteChat variant="floating" />}
+    {!inlineChat && !chatPage && <SiteChat variant="floating" />}
 
     <script>
       // Delegated to `document` so the handler survives view-transition swaps
