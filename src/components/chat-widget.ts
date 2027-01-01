@@ -28,6 +28,12 @@ interface ChatResponse {
   conversationId?: string;
   reply?: string;
   error?: string;
+  retryAfterSeconds?: number;
+}
+
+/** The unit is busy or has reached its own rate limit; not the site's per-IP limit. */
+function isBusyError(code: string | undefined): boolean {
+  return code === 'concurrency_limited' || code === 'upstream_rate_limited';
 }
 
 const STORAGE_KEY = 'site-chat-conversation';
@@ -183,7 +189,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
   };
 
   const errorText = (code: string | undefined, status: number): string => {
-    if (code === 'rate_limited' || status === 429) {
+    if (code === 'rate_limited' || (code === undefined && status === 429)) {
       return 'Too many messages in a short time. Please wait a minute and try again.';
     }
     if (code === 'turnstile_failed') {
@@ -239,13 +245,18 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
           continue;
         }
 
-        if (result.data.error === 'concurrency_limited') {
+        if (isBusyError(result.data.error)) {
           if (result.data.conversationId) {
             conversationId = result.data.conversationId;
             writeConversationId(conversationId);
           }
           const backoff = BUSY_RETRY_DELAYS_MS[retries];
-          const delay = Math.max(backoff ?? 0, retryAfterMs(result.retryAfter));
+          const seconds = result.data.retryAfterSeconds;
+          const requested =
+            typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0
+              ? seconds * 1000
+              : retryAfterMs(result.retryAfter);
+          const delay = Math.max(backoff ?? 0, requested);
           if (backoff === undefined || delay > MAX_BUSY_WAIT_MS) break;
           retries += 1;
           setStatus(BUSY_TEXT);
@@ -262,7 +273,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
         status.remove();
         addMessage('assistant', result.data.reply);
         finalStatusHandled = true;
-      } else if (!result.ok && result.data.error === 'concurrency_limited') {
+      } else if (!result.ok && isBusyError(result.data.error)) {
         setStatus('Still busy — please try again in a couple of minutes.');
         exhaustedStatus = status;
         retryMessage = message;

@@ -5,7 +5,7 @@
 // without running this code. /api/* paths other than the chat endpoints fall
 // through to the asset server, which answers with the site's 404 page.
 
-import { isConversationId, sendMessage } from './allerac';
+import { isBusyFailure, isConversationId, sendMessage } from './allerac';
 
 interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
@@ -191,11 +191,14 @@ async function handleChat(request: Request, url: URL, env: Env): Promise<Respons
   );
 
   if (!result.ok) {
-    if (result.code === 'concurrency_limited') {
+    if (isBusyFailure(result)) {
       return json(
         {
-          error: 'concurrency_limited',
+          error: result.code,
           ...(result.conversationId ? { conversationId: result.conversationId } : {}),
+          ...(result.retryAfterSeconds !== undefined
+            ? { retryAfterSeconds: result.retryAfterSeconds }
+            : {}),
         },
         503,
         result.retryAfter ? { 'Retry-After': result.retryAfter } : {},
