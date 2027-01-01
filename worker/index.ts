@@ -204,9 +204,18 @@ async function handleChat(request: Request, url: URL, env: Env): Promise<Respons
         result.retryAfter ? { 'Retry-After': result.retryAfter } : {},
       );
     }
-    return result.code === 'conversation_limit_reached'
-      ? json({ error: 'conversation_limit_reached' }, 409)
-      : json({ error: 'upstream_error' }, 502);
+    // Only forward a public code, never the unit's error message or details.
+    switch (result.code) {
+      case 'conversation_limit_reached':
+      case 'conversation_not_found':
+        return json({ error: result.code }, 409);
+      case 'assistant_unavailable':
+        return json({ error: 'assistant_unavailable' }, 503);
+      case 'invalid_message':
+        return json({ error: 'invalid_message' }, 400);
+      default:
+        return json({ error: 'upstream_error' }, 502);
+    }
   }
   return json({ conversationId: result.conversationId, reply: result.reply });
 }

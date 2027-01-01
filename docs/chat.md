@@ -34,19 +34,31 @@ career.allerac.ai — Control API v1
   Errors: `chat_disabled` (404), `forbidden_origin` (403),
   `rate_limited` (429), `turnstile_failed` (403), `invalid_message` /
   `invalid_json` / `invalid_conversation` (400),
-  `conversation_limit_reached` (409), `concurrency_limited` (503),
-  `upstream_rate_limited` (503), `upstream_error` (502).
+  `conversation_limit_reached` / `conversation_not_found` (409),
+  `concurrency_limited`, `upstream_rate_limited`, `service_unavailable` and
+  `assistant_unavailable` (503), `upstream_error` (502).
 - The Worker never sends `model` or `provider`; the unit picks its model.
 - Creating a conversation always sends `domainSlug: "career"`. The unit answers
   201 with the conversation in `data.conversation`, and the Worker reads
   `data.conversation.id`.
-- The Worker identifies errors by the unit's `error.code`, regardless of the
-  HTTP status.
-- When the unit answers `conversation_limit_reached`, the widget starts a new
-  conversation and resends the same message without showing an error.
-- When the unit returns `concurrency_limited` or `rate_limited` (429), either
+- Sending a message returns 201, and the widget shows `data.message.content`.
+  This also applies when the unit is paused or its budget has run out. This shape
+  was reported by the Allerac side and is pending end-to-end confirmation.
+- The Worker identifies errors by the unit's `error.code`, or by `error` itself
+  when it is a string, regardless of the HTTP status. It never forwards the
+  unit's error message or details to the visitor.
+- When the unit answers `conversation_limit_reached` (403), or `not_found`
+  (404) because the conversation no longer exists, the widget starts a new
+  conversation and resends the same message once without showing an error.
+- When the unit answers `spend_limit_exceeded` (429), the widget says the
+  assistant is unavailable and does not retry automatically. When the unit
+  answers `invalid_request` or `validation_error` (400), the widget asks the
+  visitor to shorten or rephrase the message and does not retry.
+- When the unit returns `concurrency_limited` or `rate_limited` (429), or the
+  temporary `service_unavailable` (503, with `error` as a string), either
   while creating a conversation or while sending a message, the Worker answers
-  503 with `concurrency_limited` or `upstream_rate_limited`, respectively.
+  503 with `concurrency_limited`, `upstream_rate_limited` or
+  `service_unavailable`, respectively.
   These are separate from the site's own per-IP limit, which is 429
   `rate_limited` and is not retried automatically. The Worker forwards the wait
   from `error.details.retryAfterSeconds`, or from the `Retry-After` header if
@@ -56,8 +68,8 @@ career.allerac.ai — Control API v1
   message up to three times (after 4, 7 and 12 seconds, or longer if the unit
   asks for it, up to 30 seconds), with a fresh Turnstile token each time. If the
   unit is still busy, the widget offers a "Try again" button.
-- The send-message response shape is not confirmed yet. Its parsing is isolated
-  in `parseReply` in `worker/allerac.ts` and accepts several close variants.
+- Reply parsing is isolated in `parseReply` in `worker/allerac.ts` and accepts
+  several close variants until the end-to-end check is complete.
 
 ## Files
 

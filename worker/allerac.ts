@@ -1,18 +1,25 @@
 // Allerac-one Control API v1 client.
 //
-// The conversation and error shapes below were reported by the Allerac side.
-// The send-message response shape is not confirmed yet; its parsing is isolated
-// in parseReply and accepts several variants. All assumptions live in this file.
+// The conversation, message and error shapes below were reported by the Allerac
+// side and are pending end-to-end confirmation. All assumptions live in this file.
 
 export interface AlleracConfig {
   baseUrl: string;
   apiKey: string;
 }
 
-export type BusyCode = 'concurrency_limited' | 'upstream_rate_limited';
+export type BusyCode = 'concurrency_limited' | 'upstream_rate_limited' | 'service_unavailable';
 
 type AlleracFailure =
-  | { ok: false; code: 'conversation_limit_reached' | 'upstream_error' }
+  | {
+      ok: false;
+      code:
+        | 'conversation_limit_reached'
+        | 'conversation_not_found'
+        | 'assistant_unavailable'
+        | 'invalid_message'
+        | 'upstream_error';
+    }
   | {
       ok: false;
       code: BusyCode;
@@ -26,7 +33,10 @@ export function isBusyFailure(result: {
   code?: string;
 }): result is Extract<AlleracFailure, { code: BusyCode }> {
   return (
-    !result.ok && (result.code === 'concurrency_limited' || result.code === 'upstream_rate_limited')
+    !result.ok &&
+    (result.code === 'concurrency_limited' ||
+      result.code === 'upstream_rate_limited' ||
+      result.code === 'service_unavailable')
   );
 }
 
@@ -42,8 +52,10 @@ export function isConversationId(value: unknown): value is string {
 // ---------------------------------------------------------------------------
 // Response parsing. Documented envelope:
 //   create:  201 {"data": {"conversation": {"id": "...", "domainSlug": "career", ...}}}
-//   message: {"data": {"message": {"content": "..."}, "events": [...]}} (not confirmed)
+//   message: 201 {"data": {"message": {"role": "assistant", "content": "..."}, ...}}
+//            (also when the agent is paused or the budget has run out)
 //   error:   {"error": {"code": "...", "message": "...", "details": {"retryAfterSeconds": 5}}}
+//            or {"error": "service_unavailable", "message": "..."}
 // ---------------------------------------------------------------------------
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -61,7 +73,8 @@ export function parseConversationId(payload: unknown): string | null {
 
 /**
  * Returns the assistant reply text from a send-message response, or null.
- * The exact shape is not confirmed yet, so this accepts several close variants.
+ * Both reported 201 shapes put the reply in data.message.content. Until the
+ * end-to-end check, this also accepts several close variants.
  */
 export function parseReply(payload: unknown): string | null {
   if (!isRecord(payload)) return null;
@@ -74,7 +87,7 @@ export function parseReply(payload: unknown): string | null {
   return null;
 }
 
-/** Returns the upstream error code, or null when the body has none. */
+/** Returns the upstream error code from either an object or a string error. */
 export function parseErrorCode(payload: unknown): string | null {
   if (!isRecord(payload)) return null;
   const error = payload.error;
@@ -118,14 +131,24 @@ function retryDelay(
   return { retryAfter: String(Math.ceil(fromHeader)), retryAfterSeconds: fromHeader };
 }
 
-/** Errors are identified by error.code, whatever the HTTP status. */
-function upstreamFailure(response: Response, payload: unknown): AlleracFailure | null {
+/** Errors are identified by their code, whatever the HTTP status. */
+function upstreamFailure(
+  response: Response,
+  payload: unknown,
+  endpoint: 'create' | 'message',
+): AlleracFailure | null {
   const code = parseErrorCode(payload);
   if (code === 'conversation_limit_reached') return { ok: false, code };
-  if (code === 'concurrency_limited' || code === 'rate_limited') {
+  if (code === 'not_found' && endpoint === 'message') {
+    return { ok: false, code: 'conversation_not_found' };
+  }
+  if (code === 'spend_limit_exceeded') return { ok: false, code: 'assistant_unavailable' };
+  if (code === 'invalid_request' || code === 'validation_error') {
+    return { ok: false, code: 'invalid_message' };
+  }
+  if (code === 'concurrency_limited' || code === 'rate_limited' || code === 'service_unavailable') {
     // The unit's rate limit is not the site's own per-IP limit (429 rate_limited).
-    const busyCode: BusyCode =
-      code === 'rate_limited' ? 'upstream_rate_limited' : 'concurrency_limited';
+    const busyCode: BusyCode = code === 'rate_limited' ? 'upstream_rate_limited' : code;
     return { ok: false, code: busyCode, ...retryDelay(response, payload) };
   }
   return response.ok ? null : { ok: false, code: 'upstream_error' };
@@ -145,7 +168,7 @@ async function createConversation(
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
   const payload = await readJson(response);
-  const failure = upstreamFailure(response, payload);
+  const failure = upstreamFailure(response, payload, 'create');
   if (failure) {
     console.error(
       JSON.stringify({
@@ -199,7 +222,7 @@ export async function sendMessage(
     );
     const payload = await readJson(response);
 
-    const failure = upstreamFailure(response, payload);
+    const failure = upstreamFailure(response, payload, 'message');
     if (failure) {
       console.error(
         JSON.stringify({
