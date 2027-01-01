@@ -1,0 +1,30 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { withBase } from '../lib/url';
+import { t } from '../i18n';
+
+interface Props {
+  works: CollectionEntry<'works'>[];
+}
+const { works } = Astro.props;
+---
+
+{
+  works.length > 0 ? (
+    <div class="work-list">
+      {works.map((work) => (
+        <article class="work-card">
+          <p class="entry-meta">{work.data.tech.join(' / ')}</p>
+          <h2>
+            <a href={withBase(`/works/${work.id}/`)}>{work.data.title}</a>
+          </h2>
+          <p>{work.data.description}</p>
+        </article>
+      ))}
+    </div>
+  ) : (
+    <div class="empty-state compact">
+      <p>{t('works.empty')}</p>
+    </div>
+  )
+}
