@@ -31,9 +31,13 @@ interface ChatResponse {
   retryAfterSeconds?: number;
 }
 
-/** The unit is busy or has reached its own rate limit; not the site's per-IP limit. */
+/** The unit is busy, temporarily unavailable or at its own rate limit; not the site's per-IP limit. */
 function isBusyError(code: string | undefined): boolean {
-  return code === 'concurrency_limited' || code === 'upstream_rate_limited';
+  return (
+    code === 'concurrency_limited' ||
+    code === 'upstream_rate_limited' ||
+    code === 'service_unavailable'
+  );
 }
 
 const STORAGE_KEY = 'site-chat-conversation';
@@ -194,6 +198,12 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     if (code === 'rate_limited' || (code === undefined && status === 429)) {
       return 'Too many messages in a short time. Please wait a minute and try again.';
     }
+    if (code === 'assistant_unavailable') {
+      return 'The assistant is unavailable right now. Please try again later.';
+    }
+    if (code === 'invalid_message') {
+      return 'Sorry, the assistant could not process that message. Please shorten it or rephrase it and try again.';
+    }
     if (code === 'turnstile_failed') {
       return 'The verification check did not pass. Please try again.';
     }
@@ -240,9 +250,13 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
       let result = await attempt();
 
       while (!result.ok) {
-        // The conversation hit the unit's message cap: start a new one and resend,
-        // without bothering the visitor.
-        if (result.data.error === 'conversation_limit_reached' && !startedNewConversation) {
+        // The conversation hit the unit's message cap or no longer exists: start a
+        // new one and resend once, without bothering the visitor.
+        if (
+          (result.data.error === 'conversation_limit_reached' ||
+            result.data.error === 'conversation_not_found') &&
+          !startedNewConversation
+        ) {
           startedNewConversation = true;
           conversationId = undefined;
           writeConversationId(undefined);
@@ -292,6 +306,11 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
         notifyOffline();
         finalStatusHandled = true;
       } else {
+        // Give the visitor their message back so they can edit it, unless they
+        // have already started typing another one.
+        if (result.data.error === 'invalid_message' && input.value === '') {
+          input.value = message;
+        }
         setStatus(errorText(result.data.error, result.status));
         finalStatusHandled = true;
       }
