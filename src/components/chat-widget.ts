@@ -107,7 +107,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
   const suggestions = [...root.querySelectorAll<HTMLButtonElement>('[data-chat-suggestion]')];
   const log = root.querySelector<HTMLElement>('[data-chat-log]')!;
   const form = root.querySelector<HTMLFormElement>('[data-chat-form]')!;
-  const input = root.querySelector<HTMLTextAreaElement>('[data-chat-input]')!;
+  const input = root.querySelector<HTMLTextAreaElement | HTMLInputElement>('[data-chat-input]')!;
   const sendButton = root.querySelector<HTMLButtonElement>('[data-chat-send]')!;
   const turnstileMount = root.querySelector<HTMLElement>('[data-chat-turnstile]')!;
   const siteKey = root.dataset.turnstileSiteKey ?? '';
@@ -355,6 +355,7 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
       const draft = input.value;
       const delivered = deliver(question, false);
       input.value = draft;
+      if (inline) input.focus({ preventScroll: true });
       void delivered;
     });
   });
@@ -395,8 +396,8 @@ export function mountSiteChat(root: HTMLElement, options: { open?: boolean } = {
     // Warm up Turnstile only when the visitor starts using the inline chat.
     if (inline) ensureWidget().catch(() => undefined);
   });
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+  form.addEventListener('keydown', (event) => {
+    if (event.target === input && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       void submit();
     }

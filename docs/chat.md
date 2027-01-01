@@ -75,6 +75,14 @@ career.allerac.ai — Control API v1
 - Reply parsing is isolated in `parseReply` in `worker/allerac.ts` and accepts
   several close variants until the end-to-end check is complete.
 
+## Home hero background
+
+The home hero uses a gradient and a subtle texture in the theme's colours. To
+use a photo instead, add the image to `public/` and set `homeHeroPhoto` in
+`src/pages/index.astro` to its path, for example `'/images/home-background.jpg'`.
+This sets the `--home-hero-photo` CSS variable and adds an overlay in the theme's
+background colour so the text stays readable in light and dark mode.
+
 ## Files
 
 - `worker/index.ts`: Worker entry, routing, origin check, rate limit, Turnstile.
